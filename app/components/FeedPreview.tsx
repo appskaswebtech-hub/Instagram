@@ -41,6 +41,8 @@ export interface PreviewSettings {
   postGap?: number | null;
   paddingTop?: number;
   paddingBottom?: number;
+  feedWidth?: string;
+  maxWidth?: number;
   background?: string;
   bgColor?: string;
 }
@@ -866,7 +868,22 @@ export default function FeedPreview({
 
   const mobile = device === "mobile";
   const background = settings.background ?? "transparent";
-  const sidePad = background === "transparent" ? 0 : mobile ? 14 : 24;
+  // Feed width: the desktop frame shows the theme's page width as ~88% of the
+  // screen, so "Full width" visibly reaches the edges. Custom widths are shown
+  // relative to a 1440px screen.
+  const widthMode = isFloating ? "theme" : settings.feedWidth ?? "theme";
+  const framePad = mobile ? 12 : 24;
+  const outerStyle: CSSProperties =
+    widthMode === "theme"
+      ? mobile
+        ? {}
+        : { maxWidth: "88%", margin: "0 auto" }
+      : {
+          marginLeft: -framePad,
+          marginRight: -framePad,
+        };
+  const sidePad =
+    background === "transparent" ? (widthMode === "theme" ? 0 : mobile ? 12 : 16) : mobile ? 14 : 24;
   const vPad = (value: number | undefined) => value ?? 28;
   const boxStyle: CSSProperties | undefined = isFloating
     ? undefined
@@ -892,6 +909,14 @@ export default function FeedPreview({
 
   return (
     <Frame device={device}>
+      <div style={widthMode === "custom" ? { display: "flex", justifyContent: "center", margin: `0 -${framePad}px` } : undefined}>
+      <div
+        style={
+          widthMode === "custom"
+            ? { width: "100%", maxWidth: `${Math.min(100, ((settings.maxWidth ?? 1400) / 1440) * 100)}%` }
+            : outerStyle
+        }
+      >
       <div style={boxStyle}>
         {hasHeading && (
           <div style={{ marginBottom: settings.headingGap ?? 12, textAlign: align }}>
@@ -928,6 +953,8 @@ export default function FeedPreview({
           </div>
         )}
         {body}
+      </div>
+      </div>
       </div>
       {!isFloating && (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 20 }}>

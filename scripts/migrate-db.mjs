@@ -112,6 +112,8 @@ async function main() {
     ["Feed", "postGap", "INTEGER NULL"],
     ["Feed", "paddingTop", "INTEGER NOT NULL DEFAULT 28"],
     ["Feed", "paddingBottom", "INTEGER NOT NULL DEFAULT 28"],
+    ["Feed", "feedWidth", "VARCHAR(191) NOT NULL DEFAULT 'theme'"],
+    ["Feed", "maxWidth", "INTEGER NOT NULL DEFAULT 1400"],
     ["Feed", "background", "VARCHAR(191) NOT NULL DEFAULT 'transparent'"],
     ["Feed", "bgColor", "VARCHAR(191) NOT NULL DEFAULT '#ffffff'"],
     ["Feed", "profileAvatar", "BOOLEAN NOT NULL DEFAULT true"],

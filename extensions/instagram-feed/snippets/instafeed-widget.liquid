@@ -62,6 +62,18 @@
     border-radius: 0;
     box-shadow: none;
   }
+  /* Full / custom feed width: a small side gutter instead of none. */
+  .instafeed-widget.instafeed-bg-transparent.instafeed-width-wide {
+    --instafeed-px: 16px;
+  }
+  @media screen and (max-width: 749px) {
+    .instafeed-widget.instafeed-bg-transparent.instafeed-width-wide {
+      --instafeed-px: 12px;
+    }
+  }
+  .instafeed-widget.instafeed-width-wide {
+    max-width: none;
+  }
   .instafeed-widget.instafeed-bg-color {
     background: var(--instafeed-bg, #fff);
     border: none;
@@ -2303,6 +2315,35 @@
       }, { threshold: 0.25 }).observe(video);
     }
 
+    // Feed width (Spacing > Feed width). "full" spans the whole screen and
+    // "custom" up to maxWidth px, both centred on the screen whatever the
+    // theme's page width is. Measured in JS so it is exact on every theme.
+    var widthListener = null;
+    function applyFeedWidth(feed, isFloating) {
+      var mode = isFloating ? 'theme' : feed.feedWidth;
+      if (widthListener) {
+        window.removeEventListener('resize', widthListener);
+        widthListener = null;
+      }
+      root.classList.toggle('instafeed-width-wide', mode === 'full' || mode === 'custom');
+      root.style.width = '';
+      root.style.marginLeft = '';
+      if (mode !== 'full' && mode !== 'custom') return;
+      function fit() {
+        root.style.width = '';
+        root.style.marginLeft = '';
+        var viewport = document.documentElement.clientWidth;
+        var target = mode === 'custom' ? Math.min(viewport, Math.max(400, feed.maxWidth || 1400)) : viewport;
+        // Where the feed naturally starts (inside the theme's padding).
+        var naturalLeft = root.getBoundingClientRect().left;
+        root.style.width = target + 'px';
+        root.style.marginLeft = Math.round((viewport - target) / 2 - naturalLeft) + 'px';
+      }
+      fit();
+      widthListener = fit;
+      window.addEventListener('resize', fit);
+    }
+
     // The merchant's custom CSS, nested under this feed's root so it only
     // styles this feed.
     function applyCustomCss(css) {
@@ -2453,6 +2494,7 @@
         root.classList.toggle('instafeed-bg-color', background === 'color');
         if (background === 'color') root.style.setProperty('--instafeed-bg', feed.bgColor || '#ffffff');
         applyCustomCss(feed.customCss);
+        applyFeedWidth(feed, isFloating);
         // Hover overlay: Instagram logo and/or caption (Advanced > Media overlay).
         root.classList.toggle('instafeed-overlay-nologo', feed.overlayLogo === false);
         root.classList.toggle('instafeed-overlay-off', feed.overlayLogo === false && !feed.overlayContent);
