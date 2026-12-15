@@ -32,6 +32,14 @@ async function indexExists(table, index) {
   return Number(rows[0].n) > 0;
 }
 
+async function tableExists(table) {
+  const rows = await prisma.$queryRawUnsafe(
+    "SELECT COUNT(*) AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+    table,
+  );
+  return Number(rows[0].n) > 0;
+}
+
 async function run(description, sql) {
   console.log(`${dryRun ? "[dry-run] would run" : "->"} ${description}`);
   if (!dryRun) await prisma.$executeRawUnsafe(sql);
@@ -112,6 +120,8 @@ async function main() {
     ["Feed", "postGap", "INTEGER NULL"],
     ["Feed", "paddingTop", "INTEGER NOT NULL DEFAULT 28"],
     ["Feed", "paddingBottom", "INTEGER NOT NULL DEFAULT 28"],
+    ["Feed", "storiesColsDesktop", "INTEGER NOT NULL DEFAULT 6"],
+    ["Feed", "storiesColsMobile", "INTEGER NOT NULL DEFAULT 5"],
     ["Feed", "background", "VARCHAR(191) NOT NULL DEFAULT 'transparent'"],
     ["Feed", "bgColor", "VARCHAR(191) NOT NULL DEFAULT '#ffffff'"],
     ["Feed", "profileAvatar", "BOOLEAN NOT NULL DEFAULT true"],
@@ -133,6 +143,27 @@ async function main() {
         `ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`,
       );
     }
+  }
+
+  // 2d. Instagram stories for the Stories bar layout (new table).
+  if (!(await tableExists("InstagramStory"))) {
+    await run(
+      "create table InstagramStory",
+      `CREATE TABLE \`InstagramStory\` (
+        \`id\` VARCHAR(191) NOT NULL,
+        \`shop\` VARCHAR(191) NOT NULL,
+        \`igMediaId\` VARCHAR(191) NOT NULL,
+        \`mediaType\` VARCHAR(191) NOT NULL,
+        \`mediaUrl\` TEXT NOT NULL,
+        \`thumbnailUrl\` TEXT NULL,
+        \`permalink\` TEXT NULL,
+        \`timestamp\` DATETIME(3) NOT NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE INDEX \`InstagramStory_shop_igMediaId_key\`(\`shop\`, \`igMediaId\`),
+        INDEX \`InstagramStory_shop_idx\`(\`shop\`),
+        PRIMARY KEY (\`id\`)
+      ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+    );
   }
 
   // 3. Every shop's oldest feed becomes its default if it has none, so theme

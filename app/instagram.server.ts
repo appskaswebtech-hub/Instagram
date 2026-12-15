@@ -196,6 +196,7 @@ export async function disconnectInstagramAccount(shop: string) {
   await prisma.$transaction([
     prisma.instagramAccount.deleteMany({ where: { shop } }),
     prisma.instagramPost.deleteMany({ where: { shop } }),
+    prisma.instagramStory.deleteMany({ where: { shop } }),
   ]);
 }
 
@@ -365,6 +366,88 @@ export async function refreshInstagramProfile(shop: string) {
   return { ...account, ...data };
 }
 
+// ---------- Stories (Stories bar layout) ----------
+// Instagram only returns a business/creator account's active stories (last
+// 24 hours), and their media URLs expire, so they are cached like posts and
+// refreshed regularly. Failures (no stories permission, expired token) are
+// silent: the Stories bar simply stays hidden.
+const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
+const STORIES_REFRESH_MS = 30 * 60 * 1000;
+const storiesRefreshedAt = new Map<string, number>();
+
+interface InstagramStoryNode {
+  id: string;
+  media_type: string;
+  media_url?: string;
+  thumbnail_url?: string;
+  permalink?: string;
+  timestamp: string;
+}
+
+async function fetchInstagramStories(accessToken: string): Promise<InstagramStoryNode[] | null> {
+  try {
+    const params = new URLSearchParams({
+      fields: "id,media_type,media_url,thumbnail_url,permalink,timestamp",
+      access_token: accessToken,
+    });
+    const response = await fetch(`${INSTAGRAM_GRAPH_BASE}/v21.0/me/stories?${params.toString()}`);
+    if (!response.ok) return null;
+    const json = (await response.json()) as { data?: InstagramStoryNode[] };
+    return json.data ?? [];
+  } catch {
+    return null;
+  }
+}
+
+/** Re-fetches the shop's active stories (at most every 30 minutes unless forced). */
+export async function refreshInstagramStories(shop: string, force = false) {
+  const last = storiesRefreshedAt.get(shop) ?? 0;
+  if (!force && Date.now() - last < STORIES_REFRESH_MS) return;
+  storiesRefreshedAt.set(shop, Date.now());
+
+  const account = await getInstagramAccount(shop);
+  if (!account) return;
+  const stories = await fetchInstagramStories(account.accessToken);
+  if (!stories) return;
+
+  const cutoff = new Date(Date.now() - STORY_LIFETIME_MS);
+  const active = stories.filter((story) => story.media_url && new Date(story.timestamp) > cutoff);
+  for (const story of active) {
+    const [mediaUrl, thumbnailUrl] = await Promise.all([
+      cacheInstagramMedia(`story-${story.id}`, story.media_url, story.media_type),
+      cacheInstagramMedia(`story-${story.id}-thumb`, story.thumbnail_url, "IMAGE"),
+    ]);
+    const data = {
+      mediaType: story.media_type,
+      mediaUrl: mediaUrl ?? story.media_url ?? "",
+      thumbnailUrl: thumbnailUrl ?? null,
+      permalink: story.permalink ?? null,
+      timestamp: new Date(story.timestamp),
+    };
+    await prisma.instagramStory.upsert({
+      where: { shop_igMediaId: { shop, igMediaId: story.id } },
+      create: { shop, igMediaId: story.id, ...data },
+      update: data,
+    });
+  }
+  // Stories that expired or were deleted on Instagram.
+  await prisma.instagramStory.deleteMany({
+    where: {
+      shop,
+      OR: [{ igMediaId: { notIn: active.map((story) => story.id) } }, { timestamp: { lt: cutoff } }],
+    },
+  });
+}
+
+/** Active (last 24 hours) stories, newest first. */
+export function getInstagramStories(shop: string) {
+  return prisma.instagramStory.findMany({
+    where: { shop, timestamp: { gte: new Date(Date.now() - STORY_LIFETIME_MS) } },
+    orderBy: { timestamp: "desc" },
+    take: 30,
+  });
+}
+
 export async function syncInstagramPosts(shop: string) {
   const account = await getInstagramAccount(shop);
   if (!account) {
@@ -434,6 +517,9 @@ export async function syncInstagramPosts(shop: string) {
       });
     }),
   );
+
+  // Stories are optional: never let them fail the post sync.
+  await refreshInstagramStories(shop, true).catch(() => {});
 
   const currentMediaIds = media.map((node) => node.id);
   await prisma.instagramPost.deleteMany({

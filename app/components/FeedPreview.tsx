@@ -41,6 +41,8 @@ export interface PreviewSettings {
   postGap?: number | null;
   paddingTop?: number;
   paddingBottom?: number;
+  storiesColsDesktop?: number;
+  storiesColsMobile?: number;
   background?: string;
   bgColor?: string;
 }
@@ -56,6 +58,13 @@ export interface PreviewPost {
 }
 
 export type Device = "mobile" | "desktop";
+
+/** An active Instagram story for the Stories bar. */
+export interface PreviewStory {
+  key: string;
+  thumb: string | null;
+  isVideo: boolean;
+}
 
 const SPACING: Record<string, number> = { none: 0, small: 8, medium: 16, large: 24 };
 export const FONT_WEIGHTS: Record<string, number> = { normal: 400, medium: 500, semibold: 600, bold: 700 };
@@ -86,7 +95,7 @@ export function postsNeeded(settings: PreviewSettings, device: Device): number |
     case "shop_grid":
       return cols * rows;
     case "scattered":
-      return 6;
+      return device === "mobile" ? cols * 2 : 6;
     case "highlight":
       // Phones: featured post + a cols x rows grid. Desktop scrolls through all.
       return device === "mobile" ? 1 + cols * rows : null;
@@ -339,7 +348,18 @@ type ProfileParts = Pick<
   "profileAvatar" | "profileName" | "profileFollow" | "profileFollowers" | "profilePosts"
 >;
 
-function ProfileHeader({ profile, device, parts }: { profile?: PreviewProfile; device: Device; parts: ProfileParts }) {
+function ProfileHeader({
+  profile,
+  device,
+  parts,
+  pill,
+}: {
+  profile?: PreviewProfile;
+  device: Device;
+  parts: ProfileParts;
+  /** Stories bar: "Follow" as a black pill button. */
+  pill?: boolean;
+}) {
   if (!profile) return null;
   const small = device === "mobile";
   const on = (value: boolean | undefined) => value !== false;
@@ -368,7 +388,7 @@ function ProfileHeader({ profile, device, parts }: { profile?: PreviewProfile; d
           {on(parts.profileName) && (
             <strong style={{ ...cell(1, 1), ...nowrap, fontSize: small ? 13 : 13, color: "#111" }}>{profile.name}</strong>
           )}
-          {on(parts.profileFollow) && (
+          {on(parts.profileFollow) && !pill && (
             <span style={{ ...cell(2, 1), ...right, fontSize: 13, fontWeight: 600, color: "#0064e0" }}>{profile.follow}</span>
           )}
           {on(parts.profileFollowers) && (
@@ -378,6 +398,21 @@ function ProfileHeader({ profile, device, parts }: { profile?: PreviewProfile; d
             <span style={{ ...cell(2, 2), ...right, fontSize: 12, color: "#444" }}>{profile.posts}</span>
           )}
         </div>
+      )}
+      {pill && on(parts.profileFollow) && (
+        <span
+          style={{
+            flex: "none",
+            padding: small ? "5px 12px" : "6px 16px",
+            borderRadius: 8,
+            background: "#262626",
+            color: "#fff",
+            fontSize: 12,
+            fontWeight: 600,
+          }}
+        >
+          {profile.follow}
+        </span>
       )}
     </div>
   );
@@ -404,7 +439,17 @@ function Dots({ count, active = 0 }: { count: number; active?: number }) {
 // Layouts whose posts can show their caption underneath (same as the storefront).
 export const CAPTION_LAYOUTS = new Set(["grid", "slider", "masonry", "stories", "stacked", "shop_grid", "shop_slider"]);
 
-function ProfileCard({ profile, title, style }: { profile?: PreviewProfile; title: string; style?: CSSProperties }) {
+function ProfileCard({
+  profile,
+  title,
+  style,
+  hideTitle,
+}: {
+  profile?: PreviewProfile;
+  title: string;
+  style?: CSSProperties;
+  hideTitle?: boolean;
+}) {
   return (
     <div
       style={{
@@ -412,26 +457,25 @@ function ProfileCard({ profile, title, style }: { profile?: PreviewProfile; titl
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        gap: 6,
-        padding: 14,
+        gap: 4,
+        padding: "18px 14px",
         borderRadius: 12,
-        background: "#fafafa",
-        border: "1px solid #ececec",
+        background: "linear-gradient(180deg, #ffffff 0%, #f7f3ee 100%)",
+        border: "1px solid #eeeae4",
+        boxShadow: "0 4px 14px rgba(0,0,0,0.06)",
         textAlign: "center",
+        color: "#111",
         minWidth: 0,
         ...style,
       }}
     >
       <Avatar profile={profile} size={48} />
-      {profile && <strong style={{ fontSize: 13 }}>{profile.name}</strong>}
-      <span style={{ fontSize: 12, color: "#333" }}>{title || profile?.title}</span>
+      {profile && <strong style={{ fontSize: 12, marginTop: 4 }}>{profile.name}</strong>}
+      {!hideTitle && <span style={{ fontSize: 16, fontWeight: 700, margin: "8px 0 6px" }}>{title || profile?.title}</span>}
+      {profile && <span style={{ fontSize: 11, color: "#444" }}>{profile.followers}</span>}
+      {profile && <span style={{ fontSize: 11, color: "#444" }}>{profile.posts}</span>}
       {profile && (
-        <span style={{ fontSize: 11, color: "#666" }}>
-          {profile.followers} · {profile.posts}
-        </span>
-      )}
-      {profile && (
-        <span style={{ marginTop: 4, padding: "5px 14px", borderRadius: 999, background: "#111", color: "#fff", fontSize: 11, fontWeight: 600 }}>
+        <span style={{ marginTop: 8, padding: "5px 14px", borderRadius: 999, background: "#111", color: "#fff", fontSize: 11, fontWeight: 600 }}>
           {profile.follow}
         </span>
       )}
@@ -458,12 +502,14 @@ export default function FeedPreview({
   posts,
   emptyText,
   profile,
+  stories = [],
 }: {
   settings: PreviewSettings;
   device: Device;
   posts: PreviewPost[];
   emptyText: string;
   profile?: PreviewProfile;
+  stories?: PreviewStory[];
 }) {
   const isCircle = settings.postShape === "circle";
   const ratio = isCircle ? "1 / 1" : ratioCss(settings.aspectRatio);
@@ -712,46 +758,65 @@ export default function FeedPreview({
           </div>
         );
         break;
-      case "stories":
+      case "stories": {
+        // Real active stories (last 24 hours); no bar when there are none,
+        // like the storefront. "Stories > Columns" sets circles per row.
+        const storyCols = Math.max(3, (device === "mobile" ? settings.storiesColsMobile : settings.storiesColsDesktop) ?? (device === "mobile" ? 5 : 6));
         body = (
           <>
-            <div style={{ display: "flex", gap: 10, overflow: "hidden", marginBottom: 14, padding: 3 }}>
-              {posts.slice(0, 12).map((post) => (
-                <span
-                  key={`story-${post.key}`}
-                  style={{
-                    flex: "none",
-                    width: device === "mobile" ? 46 : 58,
-                    height: device === "mobile" ? 46 : 58,
-                    borderRadius: "50%",
-                    padding: 2,
-                    background: "linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)",
-                  }}
-                >
-                  <span style={{ display: "block", width: "100%", height: "100%", borderRadius: "50%", border: "2px solid #fff", overflow: "hidden", background: "#ececec" }}>
-                    {post.thumb ? <img src={post.thumb} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
+            {stories.length > 0 && (
+              <div
+                style={{
+                  display: "flex",
+                  gap: 12,
+                  overflow: "hidden",
+                  marginBottom: 14,
+                  padding: 3,
+                  justifyContent: stories.length < storyCols ? "center" : "flex-start",
+                }}
+              >
+                {stories.map((story) => (
+                  <span
+                    key={`story-${story.key}`}
+                    style={{
+                      flex: "none",
+                      width: `min(72px, calc((100% - ${(storyCols - 1) * 12}px) / ${storyCols}))`,
+                      aspectRatio: "1 / 1",
+                      borderRadius: "50%",
+                      padding: 2,
+                      background: "linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)",
+                    }}
+                  >
+                    <span style={{ display: "block", width: "100%", height: "100%", borderRadius: "50%", border: "2px solid #fff", overflow: "hidden", background: story.isVideo ? "#2a2a2a" : "#ececec" }}>
+                      {story.thumb ? <img src={story.thumb} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
+                    </span>
                   </span>
-                </span>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
             <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap }}>
               {shown.map((post) => tile(post))}
             </div>
           </>
         );
         break;
+      }
       case "carousel": {
-        // Hero post twice as wide as the next ones; phones show hero + one.
-        const items = shown.slice(0, device === "mobile" ? 2 : Math.max(3, cols));
+        // Same as the storefront: big post + the next two at 2 : 1 : 1, height
+        // = the big post's height at the feed's ratio (phones and desktop).
+        const items = shown.slice(0, 3);
+        const [rw, rh] = (isCircle ? "1:1" : settings.aspectRatio || "3:4").split(":").map(Number);
+        const heroShare = 2 / (2 + Math.max(0, items.length - 1));
+        const trackRatio = ((rw || 3) / (rh || 4)) / heroShare;
         body = (
           <div style={{ position: "relative" }}>
-            <div style={{ display: "flex", gap, aspectRatio: device === "mobile" ? "4 / 3" : "21 / 8" }}>
+            <div style={{ display: "flex", gap, aspectRatio: String(trackRatio) }}>
               {items.map((post, i) =>
-                tile(post, { flex: i === 0 ? (device === "mobile" ? 2.3 : 2) : 1, aspectRatio: "auto", height: "100%" }),
+                tile(post, { flex: `${i === 0 ? 2 : 1} 1 0`, minWidth: 0, aspectRatio: "auto", height: "100%" }),
               )}
             </div>
-            <Arrow side="left" />
-            <Arrow side="right" />
+            {/* First post is the big one, so only "next" shows (like the storefront). */}
+            {shown.length > 1 && <Arrow side="right" />}
           </div>
         );
         break;
@@ -774,33 +839,96 @@ export default function FeedPreview({
         break;
       }
       case "split": {
-        const perRow = Math.max(1, Math.min(device === "mobile" ? 2 : Math.max(1, cols - 1), Math.ceil(shown.length / 2)));
+        // Same as the storefront: desktop = card + (Columns - 1) columns,
+        // phones = profile-row card on top + Columns; 2 rows only when needed.
+        const isPhone = device === "mobile";
+        const base = isPhone ? Math.max(1, cols) : Math.max(2, cols - 1);
+        const rowsN = shown.length > base ? 2 : 1;
+        const perRow = Math.max(1, Math.min(base, Math.ceil(shown.length / rowsN)));
+        const overflow = shown.length > perRow * rowsN;
+        const titleText = (settings.showTitle !== false && settings.title) || profile?.title || "";
         body = (
-          <div style={{ display: "flex", gap, flexDirection: device === "mobile" ? "column" : "row" }}>
-            <ProfileCard profile={profile} title={settings.title} style={{ flex: device === "mobile" ? "none" : "0 0 28%" }} />
+          <div style={{ display: "flex", gap: gap + 4, flexDirection: isPhone ? "column" : "row", alignItems: "stretch" }}>
+            {isPhone ? (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 10,
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  background: "linear-gradient(180deg, #ffffff 0%, #f7f3ee 100%)",
+                  border: "1px solid #eeeae4",
+                  boxShadow: "0 4px 14px rgba(0,0,0,0.06)",
+                }}
+              >
+                <ProfileHeader profile={profile} device={device} parts={settings} />
+                <strong style={{ textAlign: "center", fontSize: 16 }}>{titleText}</strong>
+              </div>
+            ) : (
+              <ProfileCard profile={profile} title={settings.showTitle !== false ? settings.title : ""} style={{ flex: "0 0 34%" }} />
+            )}
             <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
-              <div style={{ display: "grid", gridTemplateRows: "repeat(2, auto)", gridAutoFlow: "column", gridAutoColumns: `calc((100% - ${gap * (perRow - 1)}px) / ${perRow})`, gap, overflow: "hidden" }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateRows: `repeat(${rowsN}, auto)`,
+                  gridAutoFlow: "column",
+                  gridAutoColumns: `calc((100% - ${gap * (perRow - 1)}px) / ${perRow})`,
+                  gap,
+                  overflow: "hidden",
+                }}
+              >
                 {shown.map((post) => tile(post))}
               </div>
-              {shown.length > perRow * 2 && <Arrow side="right" />}
+              {overflow && <Arrow side="right" />}
             </div>
           </div>
         );
         break;
       }
       case "scattered": {
-        const side = (items: PreviewPost[], offset: number) => (
-          <div style={{ display: "flex", flexDirection: "column", gap, paddingTop: offset }}>{items.map((post) => tile(post))}</div>
-        );
-        body = (
-          <div style={{ display: "grid", gridTemplateColumns: device === "mobile" ? "1fr 1.2fr 1fr" : "1fr 1.25fr 1fr", gap, alignItems: "start" }}>
-            {side(shown.slice(0, 2), 28)}
-            <div style={{ display: "flex", flexDirection: "column", gap }}>
-              {shown[2] && tile(shown[2])}
-              <ProfileCard profile={profile} title={settings.title} />
-              {shown[3] && tile(shown[3])}
+        if (device === "mobile") {
+          // Same as the storefront: a row of posts, the profile bar, another row.
+          const row = (items: PreviewPost[]) => (
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap }}>
+              {items.map((post) => tile(post))}
             </div>
-            {side(shown.slice(4, 6), 28)}
+          );
+          const top = shown.slice(0, cols);
+          const bottom = shown.slice(cols, cols * 2);
+          body = (
+            <div style={{ display: "flex", flexDirection: "column", gap }}>
+              {row(top)}
+              <div
+                style={{
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  background: "linear-gradient(180deg, #ffffff 0%, #f7f3ee 100%)",
+                  border: "1px solid #eeeae4",
+                  boxShadow: "0 4px 14px rgba(0,0,0,0.06)",
+                }}
+              >
+                <ProfileHeader profile={profile} device={device} parts={settings} />
+              </div>
+              {bottom.length > 0 && row(bottom)}
+            </div>
+          );
+          break;
+        }
+        // Desktop: three equal columns, the profile card under the middle post.
+        const scCols: PreviewPost[][] = [[], [], []];
+        const slots = [0, 1, 2, 0, 2, 1];
+        shown.slice(0, 6).forEach((post, i) => scCols[slots[i]].push(post));
+        body = (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap, alignItems: "start" }}>
+            {scCols.map((items, c) => (
+              <div key={c} style={{ display: "flex", flexDirection: "column", gap }}>
+                {items[0] && tile(items[0])}
+                {c === 1 && <ProfileCard profile={profile} title="" hideTitle />}
+                {items.slice(1).map((post) => tile(post))}
+              </div>
+            ))}
           </div>
         );
         break;
@@ -897,7 +1025,7 @@ export default function FeedPreview({
           <div style={{ marginBottom: settings.headingGap ?? 12, textAlign: align }}>
             {showHeader && (
               <div style={{ marginBottom: (showTitle || showSubtitle) && !hasProfileCard ? 12 : 0 }}>
-                <ProfileHeader profile={profile} device={device} parts={settings} />
+                <ProfileHeader profile={profile} device={device} parts={settings} pill={settings.layout === "stories"} />
               </div>
             )}
             {showTitle && !hasProfileCard && (

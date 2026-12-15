@@ -104,6 +104,8 @@ export interface FeedEditorInput {
   postGap: number | null;
   paddingTop: number;
   paddingBottom: number;
+  storiesColsDesktop: number;
+  storiesColsMobile: number;
   background: string;
   bgColor: string;
   profileAvatar: boolean;
@@ -338,6 +340,8 @@ export async function saveFeedBuilder(shop: string, id: string, raw: Partial<Fee
       postGap: optionalInt(raw.postGap, 0, 60),
       paddingTop: clampInt(raw.paddingTop, 0, 120, 28),
       paddingBottom: clampInt(raw.paddingBottom, 0, 120, 28),
+      storiesColsDesktop: clampInt(raw.storiesColsDesktop, 3, 12, 6),
+      storiesColsMobile: clampInt(raw.storiesColsMobile, 3, 8, 5),
       background: pick(raw.background, BACKGROUNDS, "transparent"),
       bgColor: hexColor(raw.bgColor, "#ffffff"),
       profileAvatar: raw.profileAvatar !== false,

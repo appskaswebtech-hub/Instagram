@@ -297,6 +297,9 @@ export const feedsTranslations: Record<Locale, Record<string, Record<string, str
       mediaOverlayHelp: "Choose what appears when hovering over a post",
       showLogo: "Show logo",
       showContent: "Show content",
+      storiesHeading: "Stories",
+      storiesHelp: "Shows your active Instagram stories (last 24 hours). The bar is hidden when you have none.",
+      storyViewOnInstagram: "View on Instagram",
     },
   },
   de: {
@@ -592,6 +595,9 @@ export const feedsTranslations: Record<Locale, Record<string, Record<string, str
       mediaOverlayHelp: "Was beim Überfahren eines Beitrags erscheint",
       showLogo: "Logo anzeigen",
       showContent: "Inhalt anzeigen",
+      storiesHeading: "Stories",
+      storiesHelp: "Zeigt deine aktiven Instagram-Stories (letzte 24 Stunden). Ohne Stories wird die Leiste ausgeblendet.",
+      storyViewOnInstagram: "Auf Instagram ansehen",
     },
   },
   es: {
@@ -887,6 +893,9 @@ export const feedsTranslations: Record<Locale, Record<string, Record<string, str
       mediaOverlayHelp: "Elige qué aparece al pasar el cursor sobre una publicación",
       showLogo: "Mostrar logo",
       showContent: "Mostrar contenido",
+      storiesHeading: "Historias",
+      storiesHelp: "Muestra tus historias activas de Instagram (últimas 24 horas). La barra se oculta si no tienes ninguna.",
+      storyViewOnInstagram: "Ver en Instagram",
     },
   },
   fr: {
@@ -1182,6 +1191,9 @@ export const feedsTranslations: Record<Locale, Record<string, Record<string, str
       mediaOverlayHelp: "Ce qui apparaît au survol d'une publication",
       showLogo: "Afficher le logo",
       showContent: "Afficher le contenu",
+      storiesHeading: "Stories",
+      storiesHelp: "Affiche vos stories Instagram actives (24 dernières heures). La barre est masquée s'il n'y en a aucune.",
+      storyViewOnInstagram: "Voir sur Instagram",
     },
   },
   it: {
@@ -1477,6 +1489,9 @@ export const feedsTranslations: Record<Locale, Record<string, Record<string, str
       mediaOverlayHelp: "Cosa appare al passaggio del mouse su un post",
       showLogo: "Mostra logo",
       showContent: "Mostra contenuto",
+      storiesHeading: "Storie",
+      storiesHelp: "Mostra le tue storie Instagram attive (ultime 24 ore). La barra è nascosta se non ne hai.",
+      storyViewOnInstagram: "Vedi su Instagram",
     },
   },
 };

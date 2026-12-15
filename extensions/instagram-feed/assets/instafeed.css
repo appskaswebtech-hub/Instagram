@@ -1,0 +1,1511 @@
+/* InstaGallery storefront styles (theme app extension asset). */
+.instafeed-widget {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--instafeed-pt, 28px) var(--instafeed-px, 28px) var(--instafeed-pb, 28px);
+  border-radius: 18px;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, #b88a44, #f3e2b3 35%, #d4af37 60%, #8a6a2f) border-box;
+  box-shadow:
+    0 8px 30px rgba(0, 0, 0, 0.08),
+    0 0 0 1px rgba(212, 175, 55, 0.08);
+}
+/* Clean sans-serif heading; "Text size" in the editor overrides the size. */
+.instafeed-widget .instafeed-title {
+  margin: 0 0 12px 0;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 20px;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+}
+@media screen and (max-width: 749px) {
+  .instafeed-widget .instafeed-title {
+    font-size: 18px;
+  }
+}
+/* Heading block: profile row, title and subtitle (feed editor settings). */
+.instafeed-heading {
+  margin: 0 0 var(--instafeed-heading-gap, 12px);
+}
+.instafeed-widget .instafeed-heading .instafeed-title,
+.instafeed-widget .instafeed-heading .instafeed-profile {
+  margin: 0;
+}
+.instafeed-widget .instafeed-heading .instafeed-profile + * {
+  margin-top: 12px;
+}
+.instafeed-subtitle {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  opacity: 0.8;
+}
+.instafeed-widget .instafeed-heading .instafeed-subtitle:first-child {
+  margin-top: 0;
+}
+.instafeed-widget.instafeed-bg-transparent {
+  --instafeed-px: 0px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.instafeed-widget.instafeed-bg-color {
+  background: var(--instafeed-bg, #fff);
+  border: none;
+  box-shadow: none;
+}
+.instafeed-counts {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+.instafeed-counts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Posts fill their grid cell. With fewer posts than columns the script
+   lowers the column count, so the row is always full and centred. */
+.instafeed-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--instafeed-grid-cols-mobile, var(--instafeed-cols-mobile)), minmax(0, 1fr));
+  gap: var(--instafeed-gap);
+  align-items: start;
+  margin: 0 auto;
+}
+.instafeed-grid .instafeed-item {
+  width: 100%;
+}
+@media screen and (min-width: 750px) {
+  .instafeed-grid {
+    grid-template-columns: repeat(var(--instafeed-grid-cols-desktop, var(--instafeed-cols-desktop)), minmax(0, 1fr));
+  }
+}
+.instafeed-slider {
+  display: flex;
+  overflow-x: auto;
+  gap: var(--instafeed-gap);
+  scroll-snap-type: x mandatory;
+}
+/* Slides split the full width across min(columns, posts), so a feed with
+   only a few posts still fills the row instead of leaving empty space. */
+.instafeed-slider {
+  scrollbar-width: none;
+}
+.instafeed-slider::-webkit-scrollbar {
+  display: none;
+}
+.instafeed-slider .instafeed-item {
+  flex: 0 0 calc((100% - (var(--instafeed-slider-cols, 2) - 1) * var(--instafeed-gap)) / var(--instafeed-slider-cols, 2));
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.instafeed-slider-wrap {
+  position: relative;
+}
+/* Flat posts with rounded corners. */
+.instafeed-slider .instafeed-item:not(.instafeed-item--captioned) {
+  border-radius: var(--instafeed-radius);
+}
+/* Page dots under feed sliders (not the popup's .instafeed-dots). */
+.instafeed-page-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+.instafeed-page-dots[hidden] {
+  display: none;
+}
+.instafeed-page-dots button {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #d4d4d4;
+  cursor: pointer;
+  transition: width 0.25s ease, background 0.25s ease;
+}
+.instafeed-page-dots button[aria-current="true"] {
+  width: 18px;
+  background: #303030;
+}
+.instafeed-slider-wrap .instafeed-slide-btn[hidden] {
+  display: none;
+}
+/* Masonry: posts keep their natural aspect ratio in staggered columns. */
+.instafeed-masonry {
+  column-count: var(--instafeed-cols-mobile);
+  column-gap: var(--instafeed-gap);
+}
+@media screen and (min-width: 750px) {
+  .instafeed-masonry {
+    column-count: var(--instafeed-cols-desktop);
+  }
+}
+.instafeed-masonry .instafeed-item {
+  break-inside: avoid;
+  margin-bottom: var(--instafeed-gap);
+}
+.instafeed-masonry .instafeed-item > img,
+.instafeed-masonry .instafeed-item > video,
+.instafeed-masonry .instafeed-item > a > img {
+  aspect-ratio: auto;
+  height: auto;
+}
+
+/* Collage: pages with a big post in the centre and small posts on both
+   sides (two rows). Each page is only as wide as the columns it uses, so a
+   few posts sit centred instead of stretching. */
+.instafeed-collage-wrap {
+  position: relative;
+}
+.instafeed-collage-wrap .instafeed-slide-btn[hidden] {
+  display: none;
+}
+.instafeed-collage {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+.instafeed-collage::-webkit-scrollbar {
+  display: none;
+}
+.instafeed-collage-slide {
+  flex: 0 0 100%;
+  display: flex;
+  justify-content: center;
+  scroll-snap-align: start;
+}
+.instafeed-collage-page {
+  display: grid;
+  grid-template-columns: repeat(var(--cl-cols, 6), minmax(0, 1fr));
+  gap: var(--instafeed-gap);
+  align-items: start;
+  width: calc(var(--cl-cols, 6) / 6 * 100%);
+  max-width: calc(var(--cl-cols, 6) * 170px + (var(--cl-cols, 6) - 1) * var(--instafeed-gap));
+}
+.instafeed-collage-page .instafeed-item {
+  border-radius: var(--instafeed-radius);
+}
+@media screen and (max-width: 749px) {
+  /* Small side tiles are tiny on phones: shrink their shop badge. */
+  .instafeed-widget .instafeed-collage-page .instafeed-item:not(:first-child) .instafeed-shop-badge {
+    left: 4px;
+    bottom: 4px;
+    transform: scale(0.7);
+    transform-origin: left bottom;
+  }
+}
+/* Highlight. Phones: the featured post full width, then a grid.
+   Desktop: pages of one featured post (2x2) plus two rows of posts beside
+   it; more posts go on the next page (arrows, dots, swipe). */
+.instafeed-highlight-wrap {
+  position: relative;
+}
+.instafeed-highlight-wrap .instafeed-slide-btn[hidden] {
+  display: none;
+}
+.instafeed-highlight {
+  display: grid;
+  grid-template-columns: repeat(var(--instafeed-cols-mobile), minmax(0, 1fr));
+  gap: var(--instafeed-gap);
+}
+.instafeed-highlight .instafeed-item:first-child {
+  grid-column: 1 / -1;
+}
+@media screen and (min-width: 750px) {
+  .instafeed-highlight {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    padding: 4px 0 22px;
+  }
+  .instafeed-highlight::-webkit-scrollbar {
+    display: none;
+  }
+  .instafeed-hl-page {
+    flex: 0 0 100%;
+    display: grid;
+    grid-template-columns: repeat(var(--instafeed-hl-cols, 5), minmax(0, 1fr));
+    gap: var(--instafeed-gap);
+    align-items: start;
+    scroll-snap-align: start;
+  }
+  .instafeed-hl-page .instafeed-item {
+    border-radius: var(--instafeed-radius);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.1);
+  }
+  .instafeed-highlight .instafeed-hl-page .instafeed-item:first-child {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+  .instafeed-highlight-wrap .instafeed-page-dots {
+    margin-top: -8px;
+  }
+}
+
+
+/* Coverflow: 3D carousel. The active post sits in the middle at full
+   size; neighbours are slightly smaller and tilted toward it. Positions are
+   set from JS via --cf-x / --cf-scale / --cf-rotate per item. */
+.instafeed-coverflow {
+  position: relative;
+  overflow: hidden;
+  padding: 6px 0;
+}
+.instafeed-coverflow-track {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  perspective: 1400px;
+  touch-action: pan-y;
+  /* Phones show all three posts too: a bigger centre and two smaller sides. */
+  --instafeed-cf-width: 33%;
+}
+@media screen and (min-width: 750px) {
+  .instafeed-coverflow-track {
+    --instafeed-cf-width: 34%;
+  }
+}
+.instafeed-coverflow .instafeed-item {
+  grid-area: 1 / 1;
+  width: var(--instafeed-cf-width);
+  transform: translateX(var(--cf-x, 0)) scale(var(--cf-scale, 1)) rotateY(var(--cf-rotate, 0deg));
+  transform-origin: center center;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+  backface-visibility: hidden;
+  will-change: transform;
+}
+.instafeed-coverflow .instafeed-item.is-side {
+  cursor: pointer;
+}
+.instafeed-coverflow .instafeed-item.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.instafeed-coverflow .instafeed-slide-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+}
+.instafeed-coverflow .instafeed-slide-btn:hover {
+  transform: translateY(-50%) scale(1.06);
+}
+.instafeed-coverflow .instafeed-slide-btn[hidden] {
+  display: none;
+}
+.instafeed-coverflow img,
+.instafeed-coverflow video {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.instafeed-coverflow .instafeed-slide-prev { left: 10px; }
+.instafeed-coverflow .instafeed-slide-next { right: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .instafeed-coverflow .instafeed-item {
+    transition: none;
+  }
+}
+
+/* ---------- Instagram profile header (feed setting "showProfile") ---------- */
+.instafeed-profile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 0 0 18px;
+  text-align: left;
+}
+.instafeed-widget .instafeed-profile-avatar {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  object-fit: cover;
+  cursor: default;
+  background: #eee;
+}
+.instafeed-profile-avatar--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(45deg, #f9ce34, #ee2a7b 55%, #6228d7);
+}
+.instafeed-profile-avatar--empty svg { width: 26px; height: 26px; }
+.instafeed-profile-body {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 22px;
+  row-gap: 2px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.instafeed-profile-name {
+  font-weight: 700;
+  color: inherit;
+  text-decoration: none;
+}
+.instafeed-profile-follow {
+  color: #0064e0;
+  font-weight: 600;
+  text-decoration: none;
+}
+.instafeed-profile-follow:hover,
+.instafeed-profile-name:hover {
+  text-decoration: underline;
+}
+.instafeed-profile-stat {
+  opacity: 0.75;
+}
+.instafeed-follow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 8px;
+  background: #111;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.instafeed-follow-btn:hover { background: #333; }
+@media screen and (max-width: 749px) {
+  /* Phones: avatar left, details across the full width (stats right-aligned). */
+  .instafeed-profile { gap: 10px; justify-content: flex-start; }
+  .instafeed-widget .instafeed-profile > .instafeed-profile-avatar { width: 42px; height: 42px; }
+  .instafeed-profile-body {
+    flex: 1;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    font-size: 14px;
+  }
+  .instafeed-profile-body > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .instafeed-profile-body > [style*="grid-column: 2"] { text-align: right; }
+  .instafeed-profile-name { font-size: 14px; }
+  .instafeed-profile-stat { font-size: 13px; }
+}
+
+/* ---------- Shared carousel chrome for the new layouts ---------- */
+.instafeed-track-wrap {
+  position: relative;
+}
+.instafeed-track-wrap .instafeed-slide-btn[hidden] {
+  display: none;
+}
+.instafeed-hscroll {
+  display: flex;
+  gap: var(--instafeed-gap);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.instafeed-hscroll::-webkit-scrollbar { display: none; }
+
+/* ---------- Stories bar: ring avatars above a grid ---------- */
+.instafeed-stories-bar {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 4px 2px 14px;
+  margin-bottom: 4px;
+  scrollbar-width: none;
+  justify-content: safe center;
+}
+.instafeed-stories-bar::-webkit-scrollbar { display: none; }
+.instafeed-story {
+  flex: none;
+  /* "Stories > Columns" circles per row, never larger than 76px. */
+  width: min(76px, calc((100% - (var(--instafeed-story-cols, 6) - 1) * 12px) / var(--instafeed-story-cols, 6)));
+  height: auto;
+  aspect-ratio: 1 / 1;
+  padding: 3px;
+  border: none;
+  border-radius: 50%;
+  background: linear-gradient(45deg, #f9ce34, #ee2a7b 55%, #6228d7);
+  cursor: pointer;
+}
+.instafeed-widget .instafeed-story img,
+.instafeed-widget .instafeed-story video {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-sizing: border-box;
+  object-fit: cover;
+}
+
+/* Stories bar header: "Follow" as a dark pill button, like Instagram. */
+.instafeed-layout-stories .instafeed-profile-follow {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 8px;
+  background: #262626;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.instafeed-layout-stories .instafeed-profile-follow:hover {
+  background: #000;
+  text-decoration: none;
+}
+
+/* ---------- Story viewer (tap a story circle) ---------- */
+.instafeed-story-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.88);
+}
+.instafeed-story-frame {
+  position: relative;
+  width: min(420px, 100vw);
+  height: min(100vh, 746px);
+  max-height: 100dvh;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+@media screen and (max-width: 749px) {
+  .instafeed-story-frame { border-radius: 0; height: 100dvh; }
+}
+.instafeed-story-frame img,
+.instafeed-story-frame video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0;
+}
+.instafeed-story-bars {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+}
+.instafeed-story-bars span {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.35);
+  overflow: hidden;
+}
+.instafeed-story-bars i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #fff;
+}
+.instafeed-story-head {
+  position: absolute;
+  top: 22px;
+  left: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.instafeed-story-head .instafeed-profile-avatar {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 12px;
+}
+.instafeed-story-head small {
+  font-weight: 400;
+  opacity: 0.8;
+}
+.instafeed-story-close {
+  margin-left: auto;
+  border: none;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+  padding: 4px;
+}
+.instafeed-story-tap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 40%;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.instafeed-story-tap--prev { left: 0; }
+.instafeed-story-tap--next { right: 0; width: 60%; }
+.instafeed-story-link {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* ---------- Material carousel: one hero post + two narrower ones ---------- */
+.instafeed-carousel {
+  display: flex;
+  gap: var(--instafeed-gap);
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.instafeed-carousel .instafeed-item {
+  flex: 0 0 0;
+  flex-grow: 0;
+  min-width: 0;
+  opacity: 0;
+  border-radius: var(--instafeed-radius);
+  transition: flex-grow 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, margin 0.5s ease;
+  margin-right: calc(-1 * var(--instafeed-gap));
+}
+/* Grow ratios (not percentages) so the gaps are always accounted for. */
+.instafeed-carousel .instafeed-item.is-hero {
+  flex-grow: 2;
+  opacity: 1;
+  margin-right: 0;
+}
+.instafeed-carousel .instafeed-item.is-next {
+  flex-grow: 1;
+  opacity: 1;
+  margin-right: 0;
+}
+.instafeed-widget .instafeed-carousel img,
+.instafeed-widget .instafeed-carousel video {
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: var(--instafeed-radius);
+}
+.instafeed-carousel .instafeed-item > a {
+  display: block;
+  height: 100%;
+}
+
+.instafeed-stories-grid .instafeed-item {
+  max-width: none;
+}
+
+/* ---------- Stacked cards: card grid that scrolls inside the box ---------- */
+.instafeed-stacked {
+  display: grid;
+  grid-template-columns: repeat(var(--instafeed-cols-mobile), minmax(0, 1fr));
+  gap: var(--instafeed-gap);
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+@media screen and (min-width: 750px) {
+  .instafeed-stacked {
+    grid-template-columns: repeat(var(--instafeed-cols-desktop), minmax(0, 1fr));
+  }
+}
+.instafeed-stacked .instafeed-item {
+  border-radius: max(var(--instafeed-radius), 10px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+/* ---------- Split profile: profile card + post slider (1 or 2 rows) ---------- */
+.instafeed-split {
+  display: grid;
+  grid-template-columns: minmax(220px, 34%) minmax(0, 1fr);
+  gap: calc(var(--instafeed-gap) + 4px);
+  align-items: stretch;
+}
+.instafeed-profile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 22px 16px;
+  border: 1px solid #eeeae4;
+  border-radius: max(var(--instafeed-radius), 12px);
+  background: linear-gradient(180deg, #ffffff 0%, #f7f3ee 100%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  text-align: center;
+  font-size: 13px;
+  color: #111;
+}
+.instafeed-widget .instafeed-profile-card > .instafeed-profile-avatar { width: 52px; height: 52px; margin-bottom: 6px; }
+.instafeed-profile-card > strong { font-size: 13px; }
+.instafeed-profile-card-title {
+  margin: 12px 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.instafeed-profile-card .instafeed-follow-btn { margin-top: 10px; }
+/* Phones: the card is an Instagram-style profile row with the title under it. */
+.instafeed-profile-card--row {
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px 16px;
+}
+.instafeed-profile-card--row .instafeed-profile {
+  margin: 0;
+}
+.instafeed-profile-card--row .instafeed-profile-card-title {
+  margin: 0;
+  text-align: center;
+}
+.instafeed-split-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--instafeed-split-rows, 2), auto);
+  grid-auto-columns: calc((100% - (var(--instafeed-split-cols, 3) - 1) * var(--instafeed-gap)) / var(--instafeed-split-cols, 3));
+  gap: var(--instafeed-gap);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.instafeed-split-track::-webkit-scrollbar { display: none; }
+.instafeed-split-track .instafeed-item { scroll-snap-align: start; }
+@media screen and (max-width: 749px) {
+  .instafeed-split { grid-template-columns: 1fr; }
+}
+
+/* ---------- Scattered collage: 3 columns, profile card in the middle ---------- */
+.instafeed-scattered {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--instafeed-gap);
+  align-items: start;
+}
+.instafeed-scattered-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--instafeed-gap);
+}
+/* Phones: a row of posts, the profile bar, then another row. */
+.instafeed-scattered.instafeed-scattered--mobile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.instafeed-scattered-row {
+  display: grid;
+  grid-template-columns: repeat(var(--sc-cols, 3), minmax(0, 1fr));
+  gap: var(--instafeed-gap);
+}
+.instafeed-scattered .instafeed-profile-card--row {
+  padding: 12px 14px;
+}
+
+/* ---------- Shoppable grid / slider: product card under each post ---------- */
+.instafeed-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--instafeed-grid-cols-mobile, var(--instafeed-cols-mobile)), minmax(0, 1fr));
+  gap: calc(var(--instafeed-gap) + 6px);
+  margin: 0 auto;
+}
+@media screen and (min-width: 750px) {
+  .instafeed-shop-grid {
+    grid-template-columns: repeat(var(--instafeed-grid-cols-desktop, var(--instafeed-cols-desktop)), minmax(0, 1fr));
+  }
+}
+.instafeed-shop-slider .instafeed-shop-item {
+  flex: 0 0 calc((100% - (var(--instafeed-slider-cols, 3) - 1) * var(--instafeed-gap)) / var(--instafeed-slider-cols, 3));
+  scroll-snap-align: start;
+  min-width: 0;
+}
+.instafeed-shop-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.instafeed-shop-item .instafeed-card {
+  padding: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 10px;
+  background: #fff;
+}
+.instafeed-shop-item .instafeed-card-actions .instafeed-btn:not(.instafeed-btn-primary) {
+  display: none;
+}
+.instafeed-shop-more {
+  font-size: 12px;
+  opacity: 0.7;
+  text-align: center;
+}
+
+.instafeed-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--instafeed-gap);
+}
+.instafeed-list .instafeed-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.instafeed-list .instafeed-item img,
+.instafeed-list .instafeed-item video {
+  width: var(--instafeed-size, 120px);
+  flex: 0 0 auto;
+}
+.instafeed-widget.instafeed-shape-circle img,
+.instafeed-widget.instafeed-shape-circle video {
+  width: var(--instafeed-size);
+  height: var(--instafeed-size);
+  aspect-ratio: 1 / 1;
+  max-width: var(--instafeed-size);
+}
+.instafeed-list-caption {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.instafeed-widget.instafeed-is-floating {
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.instafeed-floating {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  width: 90px;
+  height: 90px;
+  padding: 0;
+  border: 3px solid #fff;
+  background: #fff;
+  z-index: 999;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  border-radius: var(--instafeed-radius);
+  overflow: visible;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.instafeed-floating:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+}
+.instafeed-floating-left {
+  right: auto;
+  left: 24px;
+}
+.instafeed-widget .instafeed-floating img {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.instafeed-floating-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
+}
+.instafeed-floating-left .instafeed-floating-badge {
+  right: auto;
+  left: -8px;
+}
+@media screen and (max-width: 749px) {
+  .instafeed-floating {
+    width: 68px;
+    height: 68px;
+    bottom: 16px;
+    right: 16px;
+  }
+  .instafeed-floating-left {
+    right: auto;
+    left: 16px;
+  }
+  .instafeed-hide-mobile {
+    display: none !important;
+  }
+}
+.instafeed-item {
+  position: relative;
+  overflow: hidden;
+}
+.instafeed-item img,
+.instafeed-item video {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.instafeed-item:hover img,
+.instafeed-item:hover video {
+  transform: scale(1.07);
+}
+/* Hover: soft dark veil with an Instagram glyph (not over videos, which
+   already show a play button). */
+.instafeed-item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--instafeed-radius);
+  pointer-events: none;
+  opacity: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8'%3E%3Crect x='3' y='3' width='18' height='18' rx='5'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Ccircle cx='17.5' cy='6.5' r='1' fill='white' stroke='none'/%3E%3C/svg%3E") center / 30px 30px no-repeat,
+    linear-gradient(180deg, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.38));
+  transition: opacity 0.3s ease;
+}
+.instafeed-item.instafeed-item--video::after {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.3));
+}
+.instafeed-item:hover::after {
+  opacity: 1;
+}
+.instafeed-overlay-nologo .instafeed-item::after {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.45));
+}
+.instafeed-overlay-off .instafeed-item::after {
+  display: none;
+}
+/* With a caption under the post, the veil covers the image only. */
+.instafeed-item--captioned::after {
+  bottom: auto;
+  height: auto;
+  aspect-ratio: var(--instafeed-aspect-ratio);
+}
+.instafeed-masonry .instafeed-item--captioned::after {
+  display: none;
+}
+/* Keep the shop badge on the image, not over the caption below it. */
+.instafeed-widget .instafeed-item--captioned .instafeed-shop-badge {
+  top: 10px;
+  bottom: auto;
+}
+.instafeed-caption {
+  margin: 8px 2px 0;
+  font-size: 13px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* "Show content" overlay: the caption fades in over the post on hover. */
+.instafeed-hover-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 12px 14px;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.instafeed-item:hover .instafeed-hover-caption {
+  opacity: 1;
+  transform: none;
+}
+.instafeed-item--captioned .instafeed-hover-caption {
+  display: none;
+}
+.instafeed-item .instafeed-shop-badge ~ .instafeed-hover-caption,
+.instafeed-item:has(.instafeed-shop-badge) .instafeed-hover-caption {
+  padding-bottom: 48px;
+}
+@media (hover: none) {
+  .instafeed-hover-caption { display: none; }
+}
+.instafeed-list .instafeed-item::after,
+.instafeed-coverflow .instafeed-item::after {
+  display: none;
+}
+.instafeed-widget .instafeed-play-btn {
+  z-index: 2;
+}
+@media (hover: none) {
+  .instafeed-item::after { display: none; }
+}
+.instafeed-play-btn {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.instafeed-play-btn:hover {
+  background: rgba(0, 0, 0, 0.65);
+  transform: translate(-50%, -50%) scale(1.08);
+}
+.instafeed-widget img,
+.instafeed-widget video {
+  width: 100%;
+  aspect-ratio: var(--instafeed-aspect-ratio);
+  object-fit: var(--instafeed-fit, cover);
+  border-radius: var(--instafeed-radius);
+  display: block;
+  cursor: pointer;
+}
+@keyframes instafeed-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes instafeed-pop {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes instafeed-sheet {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+/* ---------- Popup / modal ---------- */
+.instafeed-popup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 72px;
+  background: rgba(12, 12, 12, 0.78);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: instafeed-fade 0.2s ease;
+}
+.instafeed-modal {
+  position: relative;
+  display: flex;
+  width: min(1040px, 100%);
+  height: min(86vh, 720px);
+  min-width: 0;
+  max-width: 100%;
+  background: #fff;
+  color: #111;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+  font-size: 14px;
+  line-height: 1.45;
+  animation: instafeed-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.instafeed-modal-media {
+  position: relative;
+  flex: 1 1 58%;
+  min-width: 0;
+  background: #0b0b0b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.instafeed-modal-media img,
+.instafeed-modal-media video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  min-width: 0;
+  object-fit: contain;
+  border-radius: 0;
+  aspect-ratio: auto;
+  cursor: default;
+}
+.instafeed-modal-media iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+.instafeed-slide-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.88);
+  color: #111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  transition: background 0.15s ease, transform 0.15s ease;
+  z-index: 2;
+}
+.instafeed-slide-btn:hover {
+  background: #fff;
+  transform: translateY(-50%) scale(1.06);
+}
+.instafeed-slide-prev { left: 12px; }
+.instafeed-slide-next { right: 12px; }
+.instafeed-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  z-index: 2;
+}
+.instafeed-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.instafeed-dot.is-active {
+  background: #fff;
+  transform: scale(1.25);
+}
+.instafeed-modal-side {
+  flex: 1 1 42%;
+  max-width: 420px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #efefef;
+}
+.instafeed-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 12px 56px 12px 20px;
+  border-bottom: 1px solid #efefef;
+}
+.instafeed-ig-avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
+}
+.instafeed-modal-header-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.instafeed-modal-header a {
+  font-size: 12px;
+  font-weight: 600;
+  color: #111;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.instafeed-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px 24px;
+  overscroll-behavior: contain;
+}
+.instafeed-modal-caption {
+  margin: 0;
+  color: #262626;
+  white-space: pre-line;
+  word-break: break-word;
+}
+.instafeed-modal-caption.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.instafeed-link-btn {
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #737373;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.instafeed-shop-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 20px 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.instafeed-shop-heading:first-child { margin-top: 0; }
+.instafeed-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font-size: 11px;
+  letter-spacing: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.instafeed-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: #f2f2f2;
+  color: #111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.instafeed-modal-close:hover { background: #e6e6e6; }
+.instafeed-popup-post-nav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2147483001;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+.instafeed-popup-post-nav:hover {
+  background: rgba(255, 255, 255, 0.24);
+  transform: translateY(-50%) scale(1.06);
+}
+.instafeed-popup-post-nav-prev { left: 16px; }
+.instafeed-popup-post-nav-next { right: 16px; }
+
+@media screen and (max-width: 749px) {
+  .instafeed-popup-overlay {
+    padding: 0;
+    align-items: flex-end;
+  }
+  .instafeed-modal {
+    flex-direction: column;
+    width: 100%;
+    height: auto;
+    max-height: 94vh;
+    border-radius: 18px 18px 0 0;
+    animation: instafeed-sheet 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .instafeed-modal-media {
+    flex: none;
+    width: 100%;
+    height: 48vh;
+  }
+  .instafeed-modal-media img,
+  .instafeed-modal-media video {
+    max-height: 48vh;
+  }
+  .instafeed-modal-side {
+    flex: 1;
+    max-width: none;
+    min-height: 0;
+    border-left: none;
+  }
+  .instafeed-modal-close {
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  }
+  .instafeed-modal-header { padding-right: 20px; }
+  .instafeed-popup-post-nav { display: none; }
+}
+
+/* ---------- Product / collection cards ---------- */
+.instafeed-shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.instafeed-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid #ececec;
+  border-radius: 12px;
+  background: #fff;
+  color: #111;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.instafeed-card:hover {
+  border-color: #d9d9d9;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+.instafeed-card-thumb,
+.instafeed-widget .instafeed-item .instafeed-card-thumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  max-width: none;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #f4f4f4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9a9a9a;
+  cursor: pointer;
+  transform: none;
+}
+.instafeed-card-info {
+  flex: 1;
+  min-width: 0;
+}
+.instafeed-card-eyebrow {
+  margin: 0 0 2px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8a8a8a;
+}
+.instafeed-card-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: inherit;
+  text-decoration: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.instafeed-card-title:hover { text-decoration: underline; }
+.instafeed-card-price {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: #555;
+}
+.instafeed-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.instafeed-btn {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #111;
+  background: #fff;
+  color: #111;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+.instafeed-btn:hover { background: #f3f3f3; }
+.instafeed-btn-primary {
+  background: #111;
+  color: #fff;
+}
+.instafeed-btn-primary:hover { background: #333; }
+.instafeed-btn[disabled] {
+  opacity: 0.7;
+  cursor: default;
+}
+.instafeed-btn.is-success {
+  background: #1a7f37;
+  border-color: #1a7f37;
+  color: #fff;
+}
+.instafeed-btn.is-error {
+  background: #c62828;
+  border-color: #c62828;
+  color: #fff;
+}
+
+/* ---------- Tile badge + quick panel ---------- */
+.instafeed-shop-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #111;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.instafeed-shop-badge:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+.instafeed-quick-panel {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  padding: 10px;
+  background: #fff;
+  color: #111;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+  animation: instafeed-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.instafeed-quick-panel[hidden] { display: none; }
+.instafeed-quick-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.instafeed-quick-close {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 50%;
+  background: #f2f2f2;
+  color: #111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.instafeed-quick-panel .instafeed-shop-list { gap: 6px; }
+.instafeed-quick-panel .instafeed-card {
+  padding: 6px;
+  gap: 8px;
+  border-radius: 10px;
+}
+.instafeed-quick-panel .instafeed-card-thumb,
+.instafeed-widget .instafeed-item .instafeed-quick-panel .instafeed-card-thumb {
+  width: 44px;
+  height: 44px;
+}
+.instafeed-quick-panel .instafeed-card-title {
+  font-size: 12px;
+  -webkit-line-clamp: 1;
+}
+.instafeed-quick-panel .instafeed-card-price { font-size: 12px; margin-top: 1px; }
+.instafeed-quick-panel .instafeed-card-actions { margin-top: 5px; gap: 4px; }
+.instafeed-quick-panel .instafeed-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+.instafeed-shop-badge[hidden] { display: none; }

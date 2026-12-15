@@ -14,6 +14,7 @@ import type { FeedEditorInput } from "../feed.server";
 import {
   getAllInstagramPosts,
   refreshInstagramProfile,
+  getInstagramStories,
   setInstagramPostHidden,
   setInstagramPostPinned,
 } from "../instagram.server";
@@ -153,6 +154,8 @@ function toSettings(feed: StoredFeed): BuilderSettings {
     postGap: feed.postGap,
     paddingTop: feed.paddingTop,
     paddingBottom: feed.paddingBottom,
+    storiesColsDesktop: feed.storiesColsDesktop,
+    storiesColsMobile: feed.storiesColsMobile,
     background: feed.background,
     bgColor: feed.bgColor,
     profileAvatar: feed.profileAvatar,
@@ -180,11 +183,12 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   }
 
   const locale = await resolveLocale(shop, request);
-  const [account, igPosts, customMedia, planHandle] = await Promise.all([
+  const [account, igPosts, customMedia, planHandle, stories] = await Promise.all([
     refreshInstagramProfile(shop),
     getAllInstagramPosts(shop),
     getCustomMedia(shop),
     getCachedPlanHandle(shop),
+    getInstagramStories(shop),
   ]);
 
   // Same order as the storefront (proxy.posts): uploaded media, then
@@ -262,6 +266,15 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     })}`,
     t: getDictionary(locale, "feedBuilder"),
     tl,
+    stories: stories.map((story) => ({
+      key: story.id,
+      thumb: story.thumbnailUrl
+        ? resolveMediaUrl(story.thumbnailUrl)
+        : story.mediaType === "VIDEO"
+          ? null
+          : resolveMediaUrl(story.mediaUrl),
+      isVideo: story.mediaType === "VIDEO",
+    })),
     profile,
     tProduct: getDictionary<ProductTaggerDictionary>(locale, "productTagger"),
   };
@@ -960,6 +973,21 @@ export default function FeedBuilder() {
                           onChange={(value) => update("cornerRadius", value)}
                         />
                       )}
+                      {settings.layout === "stories" && (
+                        <div style={{ marginTop: 8 }}>
+                          <h4 className={styles.subheading}>{t.storiesHeading}</h4>
+                          <SliderField
+                            label={t.columns}
+                            value={device === "mobile" ? settings.storiesColsMobile : settings.storiesColsDesktop}
+                            min={3}
+                            max={device === "mobile" ? 8 : 12}
+                            onChange={(value) =>
+                              update(device === "mobile" ? "storiesColsMobile" : "storiesColsDesktop", value)
+                            }
+                          />
+                          <span className={styles.help}>{t.storiesHelp}</span>
+                        </div>
+                      )}
                       <label className={styles.checkbox} style={{ marginTop: 12 }}>
                         <input
                           type="checkbox"
@@ -1475,7 +1503,14 @@ export default function FeedBuilder() {
             <DeviceToggle inline />
           </div>
           <div className={styles.previewStage}>
-            <FeedPreview settings={settings} device={device} posts={previewPosts} emptyText={t.previewEmpty} profile={profile} />
+            <FeedPreview
+              settings={settings}
+              device={device}
+              posts={previewPosts}
+              emptyText={t.previewEmpty}
+              profile={profile}
+              stories={data.stories}
+            />
           </div>
         </section>
       </div>

@@ -1,6 +1,12 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
-import { getInstagramAccount, getInstagramPosts, refreshInstagramProfile } from "../instagram.server";
+import {
+  getInstagramAccount,
+  getInstagramPosts,
+  getInstagramStories,
+  refreshInstagramProfile,
+  refreshInstagramStories,
+} from "../instagram.server";
 import { getVisibleCustomMedia } from "../custom-media.server";
 import { getFeedByIdOrDefault } from "../feed.server";
 import { resolveMediaUrl } from "../uploads.server";
@@ -47,6 +53,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   // Keep follower/post counts fresh in the background (at most every few hours).
   if (account) void refreshInstagramProfile(session.shop).catch(() => {});
+  // Stories bar: keep the 24-hour stories fresh in the background.
+  const wantsStories = feed?.layout === "stories";
+  if (account && wantsStories) void refreshInstagramStories(session.shop).catch(() => {});
+  const stories = wantsStories ? await getInstagramStories(session.shop) : [];
 
   if (feed?.status === "paused") {
     return Response.json({ posts: [], locale: "en", feed: DEFAULT_FEED, paused: true });
@@ -158,6 +168,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return Response.json({
     posts: postsWithProducts,
+    // Active Instagram stories (Stories bar layout only).
+    stories: stories.map((story) => ({
+      id: story.id,
+      mediaType: story.mediaType,
+      mediaUrl: resolveMediaUrl(story.mediaUrl),
+      thumbnailUrl: story.thumbnailUrl ? resolveMediaUrl(story.thumbnailUrl) : null,
+      permalink: story.permalink,
+      timestamp: story.timestamp,
+    })),
     locale,
     // Public Instagram profile for the optional header row.
     profile: account
@@ -203,6 +222,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           postGap: feed.postGap,
           paddingTop: feed.paddingTop,
           paddingBottom: feed.paddingBottom,
+          storiesColsDesktop: feed.storiesColsDesktop,
+          storiesColsMobile: feed.storiesColsMobile,
           background: feed.background,
           bgColor: feed.bgColor,
           profileAvatar: feed.profileAvatar,
