@@ -1,0 +1,595 @@
+/* Shared styles for the dashboard, feeds list and layout gallery.
+   Tokens match main-feed.module.css so the app reads as one product. */
+
+.workspace {
+  --border: #e9e0ef;
+  --muted: #786c82;
+  --ink: #33283e;
+  --purple: #7840b0;
+  --pink: #b82b78;
+  --soft: #f6f1fb;
+  --brand-gradient: linear-gradient(115deg, #793bb4, #b92c81 65%, #c43c61);
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 0% 0%, #ece2ff 0%, transparent 48%),
+    radial-gradient(ellipse at 100% 12%, #ffe5ec 0%, transparent 42%),
+    linear-gradient(155deg, #f8f5ff, #fff8f5);
+  color: var(--ink);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.workspace,
+.workspace * {
+  box-sizing: border-box;
+}
+.workspace h1,
+.workspace h2,
+.workspace h3,
+.workspace p {
+  margin: 0;
+}
+.workspace h2 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+}
+
+/* ---------- Page header ---------- */
+.pageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+.pageHeader h1 {
+  font-size: 24px;
+  line-height: 1.3;
+  letter-spacing: -0.6px;
+  font-weight: 650;
+}
+.pageHeader p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 18px;
+  line-height: 1;
+}
+.backButton:hover {
+  background: var(--soft);
+}
+
+/* ---------- Cards ---------- */
+.card {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 6px 22px rgba(81, 45, 116, 0.06);
+}
+.card + .card {
+  margin-top: 16px;
+}
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cardIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: var(--brand-gradient);
+  flex: none;
+}
+
+/* ---------- Setup rows ---------- */
+.setupRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid #f1eaf5;
+  flex-wrap: wrap;
+}
+.setupRow:first-of-type {
+  border-top: none;
+  padding-top: 4px;
+}
+.setupRow strong {
+  display: block;
+  font-weight: 600;
+}
+.setupRow span {
+  color: var(--muted);
+}
+.setupActions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* Inline "Disconnect Instagram?" confirmation under the Instagram row. */
+.disconnectConfirm {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #f5c2c0;
+  background: #fff4f4;
+}
+.disconnectConfirm strong {
+  color: #8e1f0b;
+}
+.setupRow .disconnectConfirm span {
+  color: #5c3b38;
+}
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #f1f1f1;
+  color: #5c5c5c;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.statusPill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pillSuccess {
+  background: #e3f6ea;
+  color: #11733a;
+}
+.pillWarning {
+  background: #fff4dc;
+  color: #8a5a00;
+}
+.pillBrand {
+  background: #f3e8fb;
+  color: var(--purple);
+}
+
+/* ---------- Setup guide ---------- */
+.progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.progressBar {
+  width: 120px;
+  height: 6px;
+  border-radius: 6px;
+  background: #efe7f5;
+  overflow: hidden;
+}
+.progressBar > span {
+  display: block;
+  height: 100%;
+  background: var(--brand-gradient);
+  border-radius: 6px;
+  transition: width 0.3s ease;
+}
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.step {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+}
+.stepActive {
+  background: var(--soft);
+}
+.stepCheck {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px dashed #b9a6c9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.stepDone .stepCheck {
+  border: none;
+  background: var(--brand-gradient);
+  color: #fff;
+}
+.stepBody {
+  flex: 1;
+  min-width: 0;
+}
+.stepBody strong {
+  font-weight: 600;
+}
+.stepDone .stepBody strong {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: #c9b8d6;
+}
+.stepBody p {
+  margin-top: 2px !important;
+  color: var(--muted);
+}
+.stepActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Feeds table ---------- */
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+.table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: #faf7fc;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #f3edf7;
+  vertical-align: middle;
+}
+.table tr:last-child td {
+  border-bottom: none;
+}
+.feedName {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.feedThumb {
+  width: 64px;
+  flex: none;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #efe7f5;
+}
+.feedLink {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.feedLink:hover {
+  color: var(--purple);
+  text-decoration: underline;
+}
+.feedId {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 8px;
+  border-radius: 8px;
+  background: #f7f3fa;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: #4f4459;
+}
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #5d5266;
+  cursor: pointer;
+  text-decoration: none;
+}
+.iconButton:hover:not(:disabled) {
+  background: var(--soft);
+  border-color: var(--border);
+  color: var(--ink);
+}
+.iconButton:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.iconButtonDanger:hover:not(:disabled) {
+  background: #fdecee;
+  border-color: #f6c9cf;
+  color: #b42318;
+}
+.smallIconButton {
+  width: 24px;
+  height: 24px;
+}
+.rowActions {
+  display: flex;
+  gap: 2px;
+  justify-content: flex-end;
+}
+.confirmRow td {
+  background: #fff8f8;
+}
+.confirmInner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.emptyState {
+  text-align: center;
+  padding: 36px 16px;
+  border: 1px dashed #d9c9e6;
+  border-radius: 14px;
+  background: #fff;
+}
+.emptyState p {
+  margin: 6px auto 16px !important;
+  max-width: 380px;
+  color: var(--muted);
+}
+
+/* ---------- Primary buttons (brand) ---------- */
+.primaryButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 10px;
+  background: var(--brand-gradient);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(121, 59, 180, 0.25);
+  white-space: nowrap;
+}
+.primaryButton:hover {
+  filter: brightness(1.05);
+}
+.primaryButton:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.secondaryButton:hover {
+  background: var(--soft);
+}
+
+/* ---------- Layout gallery ---------- */
+.tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #ececec;
+  margin-bottom: 18px;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tabActive {
+  background: #fff;
+  color: #1f1f1f;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+.tabCount {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.layoutGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 720px) {
+  .layoutGrid {
+    grid-template-columns: 1fr;
+  }
+}
+.layoutCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.layoutCard:hover,
+.layoutCard:focus-visible {
+  transform: translateY(-2px);
+  border-color: #cdb4e2;
+  box-shadow: 0 12px 30px rgba(81, 45, 116, 0.14);
+  outline: none;
+}
+.layoutCard:disabled {
+  cursor: progress;
+  opacity: 0.8;
+}
+.layoutPreview {
+  position: relative;
+  border-bottom: 1px solid #ececec;
+}
+.useLayout {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translate(-50%, 6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 3;
+}
+.layoutCard:hover .useLayout,
+.layoutCard:focus-visible .useLayout,
+.useLayoutVisible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.layoutInfo {
+  padding: 14px 16px 16px;
+}
+.layoutName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  font-size: 14px;
+}
+.layoutDesc {
+  margin-top: 4px !important;
+  color: var(--muted);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #eaf2ff;
+  color: #1f5dbb;
+}
+.badgeBrand {
+  background: #f3e8fb;
+  color: var(--purple);
+}
+.badgeMuted {
+  background: #f1f1f1;
+  color: #5c5c5c;
+}
+
+/* ---------- Help box ---------- */
+.help {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+.help strong {
+  color: var(--ink);
+  display: block;
+  margin-bottom: 2px;
+}
+
+@media (max-width: 760px) {
+  .workspace {
+    padding: 18px;
+  }
+  .hideOnMobile {
+    display: none;
+  }
+}

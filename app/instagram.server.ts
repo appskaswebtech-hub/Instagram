@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import prisma from "./db.server";
 import { cacheRemoteFile } from "./uploads.server";
 
@@ -15,12 +16,41 @@ export function getInstagramRedirectUri() {
   return `${getAppUrl()}/instagram/callback`;
 }
 
+// ---- DEBUG: Instagram credentials check (remove before going live) ----
+// Shows the secret masked (length + first/last 4 chars) so it can be compared
+// with the Meta dashboard without printing the whole value.
+function maskSecret(value: string | undefined) {
+  if (!value) return "(NOT SET)";
+  if (value.length <= 8) return `(set, only ${value.length} chars - too short?)`;
+  return `${value.slice(0, 4)}...${value.slice(-4)} (${value.length} chars)`;
+}
+
+function debugInstagramConfig(step: string) {
+  const clientId = process.env.INSTAGRAM_APP_ID;
+  const clientSecret = process.env.INSTAGRAM_APP_SECRET;
+  const problems: string[] = [];
+  if (!clientId) problems.push("INSTAGRAM_APP_ID is missing");
+  else if (!/^\d+$/.test(clientId)) problems.push("INSTAGRAM_APP_ID should be digits only (check for spaces/quotes)");
+  if (!clientSecret) problems.push("INSTAGRAM_APP_SECRET is missing");
+  else if (!/^[a-f0-9]{32}$/i.test(clientSecret)) problems.push("INSTAGRAM_APP_SECRET is usually 32 hex chars (check for spaces/quotes)");
+  if (!getAppUrl()) problems.push("SHOPIFY_APP_URL is missing, redirect URI will be wrong");
+
+  console.log(`[IG DEBUG] ---- ${step} ----`);
+  console.log("[IG DEBUG] INSTAGRAM_APP_ID     :", clientId ?? "(NOT SET)");
+  console.log("[IG DEBUG] INSTAGRAM_APP_SECRET :", maskSecret(clientSecret));
+  console.log("[IG DEBUG] redirect_uri         :", getInstagramRedirectUri());
+  console.log("[IG DEBUG] status               :", problems.length ? `PROBLEM -> ${problems.join("; ")}` : "OK, values look valid");
+}
+// ---- END DEBUG ----
+
 export function buildInstagramAuthUrl(shop: string) {
   const clientId = process.env.INSTAGRAM_APP_ID;
   if (!clientId) {
     throw new Error("INSTAGRAM_APP_ID is not set");
   }
-
+  debugInstagramConfig("1. Building Instagram login URL");
+  console.log("Instagram auth URL client ID:", clientId);
+  console.log("Instagram auth URL redirect URI:", getInstagramRedirectUri());
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: getInstagramRedirectUri(),
@@ -35,6 +65,10 @@ export function buildInstagramAuthUrl(shop: string) {
 async function exchangeCodeForShortLivedToken(code: string) {
   const clientId = process.env.INSTAGRAM_APP_ID;
   const clientSecret = process.env.INSTAGRAM_APP_SECRET;
+  debugInstagramConfig("2. Exchanging code for token (after Allow)");
+  console.log("[IG DEBUG] code received        :", code ? `${code.slice(0, 6)}... (${code.length} chars)` : "(EMPTY)");
+  console.log("Exchanging code for short-lived token with client ID:", clientId);
+  console.log("Exchanging code for short-lived token with client secret:", clientSecret);
   if (!clientId || !clientSecret) {
     throw new Error("INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET are not set");
   }
@@ -54,8 +88,13 @@ async function exchangeCodeForShortLivedToken(code: string) {
   });
 
   if (!response.ok) {
-    throw new Error(`Instagram token exchange failed: ${await response.text()}`);
+    const errorText = await response.text();
+    // "Invalid authorization code" = code expired/reused; "client secret" =
+    // wrong INSTAGRAM_APP_SECRET; "redirect_uri" = URL not in Meta settings.
+    console.error(`[IG DEBUG] token exchange FAILED (HTTP ${response.status}):`, errorText);
+    throw new Error(`Instagram token exchange failed: ${errorText}`);
   }
+  console.log("[IG DEBUG] token exchange OK -> client ID and secret are correct");
 
   return (await response.json()) as {
     access_token: string;
@@ -78,8 +117,11 @@ async function exchangeForLongLivedToken(shortLivedToken: string) {
   const response = await fetch(`${INSTAGRAM_GRAPH_BASE}/access_token?${params.toString()}`);
 
   if (!response.ok) {
-    throw new Error(`Instagram long-lived token exchange failed: ${await response.text()}`);
+    const errorText = await response.text();
+    console.error(`[IG DEBUG] long-lived token exchange FAILED (HTTP ${response.status}):`, errorText);
+    throw new Error(`Instagram long-lived token exchange failed: ${errorText}`);
   }
+  console.log("[IG DEBUG] long-lived token exchange OK (token valid ~60 days)");
 
   return (await response.json()) as {
     access_token: string;
@@ -165,13 +207,15 @@ interface InstagramMediaNode {
   thumbnail_url?: string;
   permalink: string;
   timestamp: string;
+  like_count?: number;
+  comments_count?: number;
 }
 
 async function fetchAllInstagramMedia(accessToken: string) {
   const media: InstagramMediaNode[] = [];
 
   const params = new URLSearchParams({
-    fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp",
+    fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count",
     access_token: accessToken,
     limit: "50",
   });
@@ -247,16 +291,96 @@ async function fetchCarouselChildren(mediaId: string, accessToken: string) {
   return json.data;
 }
 
+// Public profile details for feed headers. Optional: a failure here never
+// blocks the post sync.
+async function fetchInstagramProfileStats(accessToken: string) {
+  try {
+    const params = new URLSearchParams({
+      fields: "username,profile_picture_url,followers_count,media_count",
+      access_token: accessToken,
+    });
+    const response = await fetch(`${INSTAGRAM_GRAPH_BASE}/v21.0/me?${params.toString()}`);
+    if (!response.ok) return null;
+    return (await response.json()) as {
+      username?: string;
+      profile_picture_url?: string;
+      followers_count?: number;
+      media_count?: number;
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Instagram's picture URLs expire, so keep our own copy like post media.
+// The file name changes when the photo changes (its CDN path changes).
+async function cacheProfilePicture(igUserId: string, url: string | undefined) {
+  if (!url) return undefined;
+  try {
+    const hash = createHash("sha1").update(new URL(url).pathname).digest("hex").slice(0, 10);
+    return (await cacheInstagramMedia(`profile-${igUserId}-${hash}`, url, "IMAGE")) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// When each shop's profile was last fetched by this server process.
+const profileRefreshedAt = new Map<string, number>();
+const PROFILE_REFRESH_MS = 6 * 60 * 60 * 1000;
+const PROFILE_RETRY_MS = 5 * 60 * 1000;
+
+/**
+ * The connected account with fresh profile details (photo, followers, post
+ * count) for feed headers. Fetches them when they are missing or older than
+ * six hours, without a full post sync; failures keep the stored values.
+ */
+export async function refreshInstagramProfile(shop: string) {
+  const account = await getInstagramAccount(shop);
+  if (!account) return null;
+
+  const missing =
+    account.followersCount === null || account.mediaCount === null || !account.profilePictureUrl;
+  const age = Date.now() - (profileRefreshedAt.get(shop) ?? 0);
+  if (age < (missing ? PROFILE_RETRY_MS : PROFILE_REFRESH_MS)) return account;
+  profileRefreshedAt.set(shop, Date.now());
+
+  const stats = await fetchInstagramProfileStats(account.accessToken);
+  if (!stats) return account;
+  const data = {
+    username: stats.username || account.username,
+    profilePictureUrl:
+      (await cacheProfilePicture(account.igUserId, stats.profile_picture_url)) ??
+      account.profilePictureUrl,
+    followersCount: stats.followers_count ?? account.followersCount,
+    mediaCount: stats.media_count ?? account.mediaCount,
+  };
+  // Raw update so updatedAt (shown as "last synced") is left alone.
+  await prisma.$executeRaw`
+    UPDATE \`InstagramAccount\`
+    SET username = ${data.username},
+        profilePictureUrl = ${data.profilePictureUrl},
+        followersCount = ${data.followersCount},
+        mediaCount = ${data.mediaCount}
+    WHERE shop = ${shop}`;
+  return { ...account, ...data };
+}
+
 export async function syncInstagramPosts(shop: string) {
   const account = await getInstagramAccount(shop);
   if (!account) {
     throw new Error(`No Instagram account connected for shop ${shop}`);
   }
 
-  const feed = await prisma.feed.findUnique({ where: { shop } });
+  const feed = await prisma.feed.findFirst({
+    where: { shop },
+    orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+  });
   const autoShowNewPosts = feed?.autoShowNewPosts ?? true;
 
   const media = await fetchAllInstagramMedia(account.accessToken);
+  const stats = await fetchInstagramProfileStats(account.accessToken);
+  const profilePictureUrl = await cacheProfilePicture(account.igUserId, stats?.profile_picture_url);
+  if (stats) profileRefreshedAt.set(shop, Date.now());
 
   await Promise.all(
     media.map(async (node) => {
@@ -298,6 +422,9 @@ export async function syncInstagramPosts(shop: string) {
           ? JSON.stringify(cachedChildren)
           : null,
         timestamp: new Date(node.timestamp),
+        // Shown when a feed turns on "Show like and comment counts".
+        likeCount: typeof node.like_count === "number" ? node.like_count : null,
+        commentsCount: typeof node.comments_count === "number" ? node.comments_count : null,
       };
 
       return prisma.instagramPost.upsert({
@@ -317,7 +444,17 @@ export async function syncInstagramPosts(shop: string) {
   // adding a dedicated column for it.
   await prisma.instagramAccount.update({
     where: { shop },
-    data: { accessToken: account.accessToken },
+    data: {
+      accessToken: account.accessToken,
+      ...(stats
+        ? {
+            username: stats.username || account.username,
+            profilePictureUrl: profilePictureUrl ?? account.profilePictureUrl,
+            followersCount: stats.followers_count ?? account.followersCount,
+            mediaCount: stats.media_count ?? account.mediaCount,
+          }
+        : {}),
+    },
   });
 
   return media.length;

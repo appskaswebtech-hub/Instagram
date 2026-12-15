@@ -3,7 +3,6 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
-import { requireActivePlanForLiveStore } from "../billing-access.server";
 import {
   addCustomMedia,
   deleteCustomMedia,
@@ -17,10 +16,12 @@ import { saveUploadedFile, resolveMediaUrl } from "../uploads.server";
 import { getYouTubeThumbnailUrl } from "../youtube";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import {
+  addCollectionTag,
   addProductTag,
   canUseProductTagging,
   getProductTagsForPosts,
   removeProductTag,
+  type CollectionSearchResult,
   type ProductSearchResult,
 } from "../product-tags.server";
 import { resolveLocale, getDictionary } from "../i18n/resolve.server";
@@ -36,8 +37,7 @@ function customMediaPostKey(id: string) {
 }
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { admin, session } = await authenticate.admin(request);
-  await requireActivePlanForLiveStore(admin, request);
+  const { session } = await authenticate.admin(request);
   const media = await getCustomMedia(session.shop);
   const planHandle = await getCachedPlanHandle(session.shop);
   const canTagProducts = canUseProductTagging(planHandle);
@@ -68,8 +68,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin, session } = await authenticate.admin(request);
-  await requireActivePlanForLiveStore(admin, request);
+  const { session } = await authenticate.admin(request);
   const formData = await request.formData();
   const intent = formData.get("intent");
   const locale = await resolveLocale(session.shop, request);
@@ -156,6 +155,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         ? String(formData.get("productImageUrl"))
         : null,
       variantId: String(formData.get("productVariantId")),
+    });
+    return { tagged: true };
+  }
+
+  if (intent === "tagCollection") {
+    const planHandle = await getCachedPlanHandle(session.shop);
+    if (!canUseProductTagging(planHandle)) {
+      return { error: t.errorProductPlanRequired };
+    }
+
+    const id = String(formData.get("id"));
+    await addCollectionTag(session.shop, customMediaPostKey(id), {
+      id: String(formData.get("collectionId")),
+      handle: String(formData.get("collectionHandle")),
+      title: String(formData.get("collectionTitle")),
+      imageUrl: formData.get("collectionImageUrl")
+        ? String(formData.get("collectionImageUrl"))
+        : null,
     });
     return { tagged: true };
   }
@@ -332,6 +349,19 @@ export default function CustomMedia() {
         productCurrencyCode: product.currencyCode,
         productImageUrl: product.imageUrl ?? "",
         productVariantId: product.variantId,
+      },
+      { method: "POST" },
+    );
+
+  const tagCollection = (id: string, collection: CollectionSearchResult) =>
+    itemFetcher.submit(
+      {
+        intent: "tagCollection",
+        id,
+        collectionId: collection.id,
+        collectionHandle: collection.handle,
+        collectionTitle: collection.title,
+        collectionImageUrl: collection.imageUrl ?? "",
       },
       { method: "POST" },
     );
@@ -803,6 +833,9 @@ export default function CustomMedia() {
                           setTaggingId(taggingId === item.id ? null : item.id)
                         }
                         onTag={(product) => tagProduct(item.id, product)}
+                        onTagCollection={(collection) =>
+                          tagCollection(item.id, collection)
+                        }
                         onUntag={untagProduct}
                         disabled={!canTagProducts}
                         t={tProduct}

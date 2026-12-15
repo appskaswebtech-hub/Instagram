@@ -3,7 +3,6 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
-import { requireActivePlanForLiveStore } from "../billing-access.server";
 import { getFeed, saveFeedDesignSettings } from "../feed.server";
 import { resolveLocale, getDictionary } from "../i18n/resolve.server";
 import { SUPPORTED_LOCALES } from "../i18n/locales";
@@ -12,8 +11,7 @@ import styles from "../styles/settings.module.css";
 import settingsStyles from "../styles/settings.module.css?inline";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { admin, session } = await authenticate.admin(request);
-  await requireActivePlanForLiveStore(admin, request);
+  const { session } = await authenticate.admin(request);
   const feed = await getFeed(session.shop);
   const locale = await resolveLocale(session.shop, request);
   const t = getDictionary(locale, "settings");
@@ -34,8 +32,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin, session } = await authenticate.admin(request);
-  await requireActivePlanForLiveStore(admin, request);
+  const { session } = await authenticate.admin(request);
   const formData = await request.formData();
   const language = String(formData.get("language") ?? "auto");
 

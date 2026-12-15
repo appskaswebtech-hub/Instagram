@@ -293,7 +293,7 @@
 }
 .layoutOptions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 .layoutOption {
@@ -311,8 +311,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  height: 88px;
+  gap: 6px;
+  padding: 6px 6px 8px;
   border: 1px solid #e5dced;
   border-radius: 9px;
   color: #856d9b;
@@ -720,8 +720,8 @@
   .postGrid {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   }
-  .layoutTile {
-    height: 74px;
+  .layoutOptions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .emptyState {
     min-height: 330px;
@@ -896,4 +896,181 @@
   .postCard {
     transition: none;
   }
+}
+
+/* Theme setup guide: install instructions + theme editor deep link */
+.themeSetup {
+  padding: 22px 24px;
+  margin-bottom: 22px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 12px #962fbf08;
+}
+.themeSetupHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.themeSetupHeader h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.themeSetupHeader p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.themeSetupActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.themeSetupSteps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.themeSetupSteps li {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fbf9fd;
+}
+.themeSetupSteps li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.themeSetupSteps strong {
+  font-size: 12.5px;
+}
+.themeSetupSteps span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.themeSetupStepNumber {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--brand-gradient);
+  color: #fff !important;
+  font-size: 11px !important;
+  font-weight: 700;
+}
+.themeSetupManual {
+  margin-top: 16px;
+  font-size: 12px;
+}
+.themeSetupManual summary {
+  cursor: pointer;
+  color: var(--purple);
+  font-weight: 600;
+}
+.themeSetupManual ol {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  color: var(--ink);
+  line-height: 1.8;
+}
+.themeSetupManual p {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+
+@media (max-width: 900px) {
+  .themeSetupSteps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .themeSetup {
+    padding: 18px;
+  }
+  .themeSetupHeader {
+    flex-direction: column;
+  }
+  .themeSetupSteps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Multi-feed editor additions ---------- */
+.layoutPreviewMini {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.feedBadge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 10px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f3e8fb;
+  color: #7840b0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+.feedBadgeMuted {
+  background: #fff4dc;
+  color: #8a5a00;
+}
+.feedIdBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 4px 0 16px;
+  padding: 12px 14px;
+  border: 1px dashed #d9c9e6;
+  border-radius: 12px;
+  background: #fcfaff;
+}
+.feedIdBox strong {
+  display: block;
+  font-weight: 650;
+}
+.feedIdBox span {
+  color: #786c82;
+}
+.feedIdBox > div:first-child {
+  flex: 1 1 320px;
+}
+.feedIdValue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.feedIdValue code {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #e9e0ef;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.sharedNote {
+  margin-top: 4px !important;
+  font-size: 12px;
+  color: #9a8da5;
 }

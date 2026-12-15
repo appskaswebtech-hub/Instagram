@@ -1,0 +1,945 @@
+import type { CSSProperties, ReactNode } from "react";
+import type { PreviewProfile } from "./LayoutPreview";
+
+// Live preview of a feed for the feed builder. Mirrors the storefront
+// renderer (extensions/instagram-feed/snippets/instafeed-widget.liquid):
+// same layouts, post counts, spacing, ratio, radius, fit and shape.
+
+export interface PreviewSettings {
+  layout: string;
+  title: string;
+  showProfile?: boolean;
+  aspectRatio: string;
+  postFit: string;
+  postShape: string;
+  cornerRadius: number;
+  postSpacing: string;
+  postSize: string;
+  colsDesktop: number;
+  rowsDesktop: number;
+  colsMobile: number;
+  rowsMobile: number;
+  // Feed editor settings (all optional so older callers keep working).
+  postsLimit?: number;
+  showCounts?: boolean;
+  showCaption?: boolean;
+  profileAvatar?: boolean;
+  profileName?: boolean;
+  profileFollow?: boolean;
+  profileFollowers?: boolean;
+  profilePosts?: boolean;
+  showTitle?: boolean;
+  titleSize?: number | null;
+  titleWeight?: string;
+  titleColor?: string;
+  titleAlign?: string;
+  showSubtitle?: boolean;
+  subtitle?: string;
+  subtitleSize?: number | null;
+  subtitleColor?: string;
+  headingGap?: number;
+  postGap?: number | null;
+  paddingTop?: number;
+  paddingBottom?: number;
+  background?: string;
+  bgColor?: string;
+}
+
+export interface PreviewPost {
+  key: string;
+  thumb: string | null;
+  isVideo: boolean;
+  productCount: number;
+  caption: string | null;
+  likeCount?: number | null;
+  commentsCount?: number | null;
+}
+
+export type Device = "mobile" | "desktop";
+
+const SPACING: Record<string, number> = { none: 0, small: 8, medium: 16, large: 24 };
+export const FONT_WEIGHTS: Record<string, number> = { normal: 400, medium: 500, semibold: 600, bold: 700 };
+
+/** Gap between posts in px: the editor's value, or the older named preset. */
+export function postGapPx(settings: Pick<PreviewSettings, "postGap" | "postSpacing">): number {
+  if (typeof settings.postGap === "number") return settings.postGap;
+  return SPACING[settings.postSpacing] ?? 8;
+}
+
+function formatCount(value: number) {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (value >= 10_000) return `${Math.round(value / 1000)}K`;
+  if (value >= 1000) return `${(value / 1000).toFixed(1).replace(/\.0$/, "")}K`;
+  return String(value);
+}
+
+const SIZE: Record<string, number> = { small: 80, medium: 140, large: 220, xlarge: 300 };
+
+/** How many posts a layout shows; mirrors the storefront. */
+export function postsNeeded(settings: PreviewSettings, device: Device): number | null {
+  const cols = device === "mobile" ? settings.colsMobile : settings.colsDesktop;
+  const rows = device === "mobile" ? settings.rowsMobile : settings.rowsDesktop;
+  switch (settings.layout) {
+    case "grid":
+    case "masonry":
+    case "stories":
+    case "shop_grid":
+      return cols * rows;
+    case "scattered":
+      return 6;
+    case "highlight":
+      // Phones: featured post + a cols x rows grid. Desktop scrolls through all.
+      return device === "mobile" ? 1 + cols * rows : null;
+    default:
+      return null;
+  }
+}
+
+function ratioCss(value: string) {
+  return (value || "3:4").replace(":", " / ");
+}
+
+const BAG = (
+  <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+    <path d="M3 6h18M16 10a4 4 0 0 1-8 0" />
+  </svg>
+);
+
+function Tile({
+  post,
+  ratio,
+  radius,
+  fit,
+  natural,
+  style,
+  showCounts,
+}: {
+  post: PreviewPost;
+  ratio: string;
+  radius: string;
+  fit: string;
+  natural?: boolean;
+  style?: CSSProperties;
+  showCounts?: boolean;
+}) {
+  const hasCounts = showCounts && (typeof post.likeCount === "number" || typeof post.commentsCount === "number");
+  return (
+    <div
+      style={{
+        position: "relative",
+        borderRadius: radius,
+        overflow: "hidden",
+        background: post.isVideo ? "#2a2a2a" : "#ececec",
+        aspectRatio: natural && post.thumb ? undefined : ratio,
+        minWidth: 0,
+        ...style,
+      }}
+    >
+      {post.thumb ? (
+        <img
+          src={post.thumb}
+          alt=""
+          style={{
+            display: "block",
+            width: "100%",
+            height: natural ? "auto" : "100%",
+            objectFit: fit === "contain" ? "contain" : "cover",
+          }}
+        />
+      ) : null}
+      {post.isVideo && (
+        <span
+          style={{
+            position: "absolute",
+            top: "50%",
+            left: "50%",
+            transform: "translate(-50%,-50%)",
+            width: 24,
+            height: 24,
+            borderRadius: "50%",
+            background: "rgba(0,0,0,0.45)",
+            color: "#fff",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: 10,
+          }}
+        >
+          ▶
+        </span>
+      )}
+      {post.productCount > 0 && (
+        <span
+          style={{
+            position: "absolute",
+            left: 6,
+            bottom: 6,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 3,
+            height: 18,
+            padding: "0 6px",
+            borderRadius: 999,
+            background: "rgba(255,255,255,0.95)",
+            color: "#111",
+            fontSize: 10,
+            fontWeight: 700,
+            boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
+          }}
+        >
+          {BAG}
+          {post.productCount}
+        </span>
+      )}
+      {hasCounts && (
+        <span
+          style={{
+            position: "absolute",
+            top: 6,
+            right: 6,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            height: 18,
+            padding: "0 6px",
+            borderRadius: 999,
+            background: "rgba(0,0,0,0.55)",
+            color: "#fff",
+            fontSize: 10,
+            fontWeight: 600,
+          }}
+        >
+          {typeof post.likeCount === "number" && <span>♥ {formatCount(post.likeCount)}</span>}
+          {typeof post.commentsCount === "number" && <span>💬 {formatCount(post.commentsCount)}</span>}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function Skeleton({ width, height = 8 }: { width: string | number; height?: number }) {
+  return <div style={{ width, height, borderRadius: 4, background: "#ededed" }} />;
+}
+
+function Frame({ device, children }: { device: Device; children: ReactNode }) {
+  if (device === "mobile") {
+    return (
+      <div
+        style={{
+          width: 340,
+          height: 660,
+          margin: "0 auto",
+          borderRadius: 40,
+          border: "10px solid #f0f0f0",
+          boxShadow: "0 0 0 1px #e1e1e1, 0 20px 50px rgba(0,0,0,0.08)",
+          background: "#fff",
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 22px 6px", fontSize: 10, fontWeight: 600 }}>
+          <span>9:41</span>
+          <span style={{ width: 70, height: 16, borderRadius: 10, background: "#ececec" }} />
+          <span>●●●</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 16px 12px" }}>
+          <Skeleton width={56} height={14} />
+          <div style={{ display: "flex", gap: 6 }}>
+            <Skeleton width={22} />
+            <Skeleton width={22} />
+            <Skeleton width={22} />
+          </div>
+          <span style={{ width: 16, height: 16, borderRadius: "50%", background: "#ececec" }} />
+        </div>
+        <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "4px 12px 16px" }}>{children}</div>
+      </div>
+    );
+  }
+  return (
+    <div
+      style={{
+        width: "100%",
+        maxWidth: 980,
+        margin: "0 auto",
+        borderRadius: 12,
+        border: "1px solid #e1e1e1",
+        background: "#fff",
+        overflow: "hidden",
+        boxShadow: "0 20px 50px rgba(0,0,0,0.08)",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 14px", background: "#f6f6f6", borderBottom: "1px solid #e8e8e8" }}>
+        {["#ff5f57", "#febc2e", "#28c840"].map((c) => (
+          <span key={c} style={{ width: 10, height: 10, borderRadius: "50%", background: c }} />
+        ))}
+        <span style={{ flex: 1, height: 18, marginLeft: 12, borderRadius: 6, background: "#fff", border: "1px solid #e6e6e6" }} />
+      </div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 24px" }}>
+        <Skeleton width={90} height={14} />
+        <div style={{ display: "flex", gap: 14 }}>
+          <Skeleton width={40} />
+          <Skeleton width={40} />
+          <Skeleton width={40} />
+        </div>
+        <Skeleton width={60} />
+      </div>
+      <div style={{ padding: "8px 24px 28px", maxHeight: 620, overflowY: "auto" }}>{children}</div>
+    </div>
+  );
+}
+
+function Arrow({ side }: { side: "left" | "right" }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        top: "50%",
+        [side]: 4,
+        transform: "translateY(-50%)",
+        width: 24,
+        height: 24,
+        borderRadius: "50%",
+        background: "rgba(255,255,255,0.92)",
+        boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: 14,
+        zIndex: 20,
+      }}
+    >
+      {side === "left" ? "‹" : "›"}
+    </span>
+  );
+}
+
+function Avatar({ profile, size }: { profile?: PreviewProfile; size: number }) {
+  return (
+    <span
+      style={{
+        flex: "none",
+        width: size,
+        height: size,
+        borderRadius: "50%",
+        overflow: "hidden",
+        background: "#dcdcdc",
+        display: "inline-flex",
+      }}
+    >
+      {profile?.avatar ? <img src={profile.avatar} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
+    </span>
+  );
+}
+
+type ProfileParts = Pick<
+  PreviewSettings,
+  "profileAvatar" | "profileName" | "profileFollow" | "profileFollowers" | "profilePosts"
+>;
+
+function ProfileHeader({ profile, device, parts }: { profile?: PreviewProfile; device: Device; parts: ProfileParts }) {
+  if (!profile) return null;
+  const small = device === "mobile";
+  const on = (value: boolean | undefined) => value !== false;
+  // Fixed cells (like the storefront) so hiding one part doesn't shuffle the rest.
+  const cell = (column: number, row: number): CSSProperties => ({ gridColumn: column, gridRow: row });
+  const hasText = on(parts.profileName) || on(parts.profileFollow) || on(parts.profileFollowers) || on(parts.profilePosts);
+  // Phones (like the storefront): avatar left, details across the full width
+  // with the right column right-aligned. Desktop: a compact centred row.
+  const nowrap: CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
+  const right: CSSProperties = small ? { textAlign: "right" } : {};
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: small ? "flex-start" : "center", gap: small ? 10 : 14, textAlign: "left" }}>
+      {on(parts.profileAvatar) && <Avatar profile={profile} size={small ? 38 : 48} />}
+      {hasText && (
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: small ? "minmax(0, 1fr) auto" : "auto auto",
+            columnGap: small ? 12 : 22,
+            rowGap: 2,
+            alignItems: "baseline",
+            flex: small ? 1 : undefined,
+            minWidth: 0,
+          }}
+        >
+          {on(parts.profileName) && (
+            <strong style={{ ...cell(1, 1), ...nowrap, fontSize: small ? 13 : 13, color: "#111" }}>{profile.name}</strong>
+          )}
+          {on(parts.profileFollow) && (
+            <span style={{ ...cell(2, 1), ...right, fontSize: 13, fontWeight: 600, color: "#0064e0" }}>{profile.follow}</span>
+          )}
+          {on(parts.profileFollowers) && (
+            <span style={{ ...cell(1, 2), ...nowrap, fontSize: 12, color: "#444" }}>{profile.followers}</span>
+          )}
+          {on(parts.profilePosts) && (
+            <span style={{ ...cell(2, 2), ...right, fontSize: 12, color: "#444" }}>{profile.posts}</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Dots({ count, active = 0 }: { count: number; active?: number }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "center", gap: 5, marginTop: 10 }}>
+      {Array.from({ length: count }, (_, i) => (
+        <span
+          key={i}
+          style={{
+            width: i === active ? 16 : 6,
+            height: 6,
+            borderRadius: 999,
+            background: i === active ? "#303030" : "#d4d4d4",
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+// Layouts whose posts can show their caption underneath (same as the storefront).
+export const CAPTION_LAYOUTS = new Set(["grid", "slider", "masonry", "stories", "stacked", "shop_grid", "shop_slider"]);
+
+function ProfileCard({ profile, title, style }: { profile?: PreviewProfile; title: string; style?: CSSProperties }) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 6,
+        padding: 14,
+        borderRadius: 12,
+        background: "#fafafa",
+        border: "1px solid #ececec",
+        textAlign: "center",
+        minWidth: 0,
+        ...style,
+      }}
+    >
+      <Avatar profile={profile} size={48} />
+      {profile && <strong style={{ fontSize: 13 }}>{profile.name}</strong>}
+      <span style={{ fontSize: 12, color: "#333" }}>{title || profile?.title}</span>
+      {profile && (
+        <span style={{ fontSize: 11, color: "#666" }}>
+          {profile.followers} · {profile.posts}
+        </span>
+      )}
+      {profile && (
+        <span style={{ marginTop: 4, padding: "5px 14px", borderRadius: 999, background: "#111", color: "#fff", fontSize: 11, fontWeight: 600 }}>
+          {profile.follow}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ProductStrip() {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 6, padding: 6, marginTop: 6, border: "1px solid #ececec", borderRadius: 8 }}>
+      <span style={{ width: 22, height: 22, borderRadius: 4, background: "#ead7c3", flex: "none" }} />
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+        <Skeleton width="80%" height={6} />
+        <Skeleton width="45%" height={6} />
+      </div>
+      <span style={{ width: 22, height: 12, borderRadius: 4, background: "#222", flex: "none" }} />
+    </div>
+  );
+}
+
+export default function FeedPreview({
+  settings,
+  device,
+  posts,
+  emptyText,
+  profile,
+}: {
+  settings: PreviewSettings;
+  device: Device;
+  posts: PreviewPost[];
+  emptyText: string;
+  profile?: PreviewProfile;
+}) {
+  const isCircle = settings.postShape === "circle";
+  const ratio = isCircle ? "1 / 1" : ratioCss(settings.aspectRatio);
+  const radius = isCircle ? "9999px" : `${settings.cornerRadius || 0}px`;
+  const gap = postGapPx(settings);
+  const cols = Math.max(1, device === "mobile" ? settings.colsMobile : settings.colsDesktop);
+  const rows = Math.max(1, device === "mobile" ? settings.rowsMobile : settings.rowsDesktop);
+  const needed = postsNeeded(settings, device);
+  // Shoppable layouts lead with posts that have tagged products.
+  // The feed's "Number of posts" caps what the storefront loads.
+  const pool = posts.slice(0, Math.max(1, settings.postsLimit ?? posts.length));
+  const ordered = settings.layout === "shop_grid" || settings.layout === "shop_slider"
+    ? [...pool.filter((p) => p.productCount > 0), ...pool.filter((p) => p.productCount === 0)]
+    : pool;
+  const shown = needed === null ? ordered.slice(0, 12) : ordered.slice(0, needed);
+  const withCaption = Boolean(settings.showCaption) && CAPTION_LAYOUTS.has(settings.layout);
+  const tile = (post: PreviewPost, style?: CSSProperties, natural?: boolean) => {
+    if (withCaption && post.caption) {
+      // The layout style moves to a wrapper; the caption sits under the image.
+      return (
+        <div key={post.key} style={{ minWidth: 0, ...style }}>
+          <Tile post={post} ratio={ratio} radius={radius} fit={settings.postFit} natural={natural} showCounts={settings.showCounts} />
+          <p
+            style={{
+              margin: "6px 2px 0",
+              fontSize: 11,
+              lineHeight: 1.4,
+              color: "#444",
+              overflow: "hidden",
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+            }}
+          >
+            {post.caption}
+          </p>
+        </div>
+      );
+    }
+    return (
+      <Tile key={post.key} post={post} ratio={ratio} radius={radius} fit={settings.postFit} natural={natural} style={style} showCounts={settings.showCounts} />
+    );
+  };
+
+  let body: ReactNode;
+  if (posts.length === 0) {
+    body = (
+      <div style={{ padding: "40px 12px", textAlign: "center", color: "#8a8a8a", fontSize: 13 }}>{emptyText}</div>
+    );
+  } else {
+    switch (settings.layout) {
+      case "slider": {
+        // Same rule as the storefront: few posts stretch to fill the row;
+        // more posts than columns get arrows and page dots.
+        const slots = Math.max(1, Math.min(cols, shown.length));
+        const pages = Math.ceil(shown.length / slots);
+        body = (
+          <div>
+            <div style={{ position: "relative" }}>
+              <div style={{ display: "flex", gap, overflow: "hidden" }}>
+                {shown.map((post) =>
+                  tile(post, {
+                    flex: "none",
+                    width: `calc((100% - ${gap * (slots - 1)}px) / ${slots})`,
+                  }),
+                )}
+              </div>
+              {pages > 1 && (
+                <>
+                  <Arrow side="left" />
+                  <Arrow side="right" />
+                </>
+              )}
+            </div>
+            {pages > 1 && <Dots count={Math.min(pages, 8)} />}
+          </div>
+        );
+        break;
+      }
+      case "masonry":
+        body = (
+          <div style={{ columnCount: Math.max(1, Math.min(cols, shown.length)), columnGap: gap }}>
+            {shown.map((post) =>
+              tile(post, { breakInside: "avoid", marginBottom: gap }, true),
+            )}
+          </div>
+        );
+        break;
+      case "highlight": {
+        if (device === "mobile") {
+          // Featured post full width, then the grid.
+          body = (
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap }}>
+              {shown.map((post, i) => tile(post, i === 0 ? { gridColumn: "1 / -1" } : undefined))}
+            </div>
+          );
+          break;
+        }
+        // Desktop, like the storefront: pages of one featured post (2x2) plus
+        // two rows of (columns - 1) small posts; the first page is shown.
+        const smallCols = Math.max(1, cols - 1);
+        const perPage = 1 + smallCols * 2;
+        const pages = Math.ceil(shown.length / perPage);
+        const shadow = "0 6px 14px rgba(0,0,0,0.1)";
+        body = (
+          <div>
+            <div style={{ position: "relative" }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: `repeat(${smallCols + 2}, minmax(0, 1fr))`,
+                  gap,
+                  alignItems: "start",
+                  padding: "4px 0 10px",
+                }}
+              >
+                {shown.slice(0, perPage).map((post, i) =>
+                  tile(post, i === 0 ? { gridColumn: "span 2", gridRow: "span 2", boxShadow: shadow } : { boxShadow: shadow }),
+                )}
+              </div>
+              {pages > 1 && (
+                <>
+                  <Arrow side="left" />
+                  <Arrow side="right" />
+                </>
+              )}
+            </div>
+            {pages > 1 && <Dots count={Math.min(pages, 8)} />}
+          </div>
+        );
+        break;
+      }
+      case "collage": {
+        // Same as the storefront: big post in the centre, small posts on both
+        // sides (nearest first, alternating), 9 per page; the first page shown.
+        const page = shown.slice(0, 9);
+        const pages = Math.ceil(shown.length / 9);
+        const sides = page.length - 1 > 4 ? 2 : 1;
+        const clCols = sides * 2 + 2;
+        const slots = [
+          [sides, 1], [sides + 3, 1], [sides, 2], [sides + 3, 2],
+          [sides - 1, 1], [sides + 4, 1], [sides - 1, 2], [sides + 4, 2],
+        ];
+        body = (
+          <div>
+            <div style={{ position: "relative", display: "flex", justifyContent: "center" }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: `repeat(${clCols}, minmax(0, 1fr))`,
+                  gap,
+                  alignItems: "start",
+                  width: `${(clCols / 6) * 100}%`,
+                  maxWidth: `calc(${clCols} * 170px + ${(clCols - 1) * gap}px)`,
+                }}
+              >
+                {page.map((post, i) =>
+                  tile(
+                    post,
+                    i === 0
+                      ? { gridColumn: `${sides + 1} / span 2`, gridRow: "1 / span 2" }
+                      : { gridColumn: String(slots[i - 1][0]), gridRow: String(slots[i - 1][1]) },
+                  ),
+                )}
+              </div>
+              {pages > 1 && (
+                <>
+                  <Arrow side="left" />
+                  <Arrow side="right" />
+                </>
+              )}
+            </div>
+            {pages > 1 && <Dots count={Math.min(pages, 8)} />}
+          </div>
+        );
+        break;
+      }
+      case "coverflow": {
+        // Same geometry as the storefront: centre post full size, neighbours
+        // scaled to 0.9 and tilted 14deg toward it.
+        const center = Math.min(Math.floor((shown.length - 1) / 2), 2);
+        const visible = [center - 1, center, center + 1].filter((i) => i >= 0 && i < shown.length);
+        const width = device === "mobile" ? "33%" : "34%";
+        body = (
+          <div style={{ position: "relative", overflow: "hidden", padding: "6px 0" }}>
+            <div style={{ display: "grid", justifyItems: "center", alignItems: "center", perspective: 1400 }}>
+              {visible.map((i) => {
+                const offset = i - center;
+                return tile(shown[i], {
+                  gridArea: "1 / 1",
+                  width,
+                  zIndex: 10 - Math.abs(offset),
+                  transform:
+                    offset === 0
+                      ? "none"
+                      : `translateX(calc(${offset * 96}% + ${offset * gap}px)) scale(0.9) rotateY(${-offset * 14}deg)`,
+                });
+              })}
+            </div>
+            {shown.length > 3 && (
+              <>
+                <Arrow side="left" />
+                <Arrow side="right" />
+              </>
+            )}
+          </div>
+        );
+        break;
+      }
+      case "list": {
+        const size = Math.min(SIZE[settings.postSize] ?? 140, device === "mobile" ? 110 : 220);
+        body = (
+          <div style={{ display: "flex", flexDirection: "column", gap }}>
+            {shown.slice(0, 6).map((post) => (
+              <div key={post.key} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                {tile(post, { width: size, flex: "none" })}
+                <p style={{ margin: 0, fontSize: 12, lineHeight: 1.4, color: "#333", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical" }}>
+                  {post.caption || ""}
+                </p>
+              </div>
+            ))}
+          </div>
+        );
+        break;
+      }
+      case "floating":
+        body = (
+          <div style={{ position: "relative", minHeight: device === "mobile" ? 480 : 420 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <Skeleton width="60%" height={14} />
+              <Skeleton width="90%" />
+              <Skeleton width="80%" />
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 10 }}>
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} style={{ aspectRatio: "1 / 1", borderRadius: 8, background: "#f2f2f2" }} />
+                ))}
+              </div>
+            </div>
+            <div style={{ position: "absolute", right: 4, bottom: 4, width: device === "mobile" ? 68 : 90 }}>
+              {tile(posts[0], {
+                aspectRatio: "1 / 1",
+                border: "3px solid #fff",
+                boxShadow: "0 6px 20px rgba(0,0,0,0.28)",
+              })}
+            </div>
+          </div>
+        );
+        break;
+      case "stories":
+        body = (
+          <>
+            <div style={{ display: "flex", gap: 10, overflow: "hidden", marginBottom: 14, padding: 3 }}>
+              {posts.slice(0, 12).map((post) => (
+                <span
+                  key={`story-${post.key}`}
+                  style={{
+                    flex: "none",
+                    width: device === "mobile" ? 46 : 58,
+                    height: device === "mobile" ? 46 : 58,
+                    borderRadius: "50%",
+                    padding: 2,
+                    background: "linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)",
+                  }}
+                >
+                  <span style={{ display: "block", width: "100%", height: "100%", borderRadius: "50%", border: "2px solid #fff", overflow: "hidden", background: "#ececec" }}>
+                    {post.thumb ? <img src={post.thumb} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : null}
+                  </span>
+                </span>
+              ))}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap }}>
+              {shown.map((post) => tile(post))}
+            </div>
+          </>
+        );
+        break;
+      case "carousel": {
+        // Hero post twice as wide as the next ones; phones show hero + one.
+        const items = shown.slice(0, device === "mobile" ? 2 : Math.max(3, cols));
+        body = (
+          <div style={{ position: "relative" }}>
+            <div style={{ display: "flex", gap, aspectRatio: device === "mobile" ? "4 / 3" : "21 / 8" }}>
+              {items.map((post, i) =>
+                tile(post, { flex: i === 0 ? (device === "mobile" ? 2.3 : 2) : 1, aspectRatio: "auto", height: "100%" }),
+              )}
+            </div>
+            <Arrow side="left" />
+            <Arrow side="right" />
+          </div>
+        );
+        break;
+      }
+      case "stacked": {
+        const rowHeightGuess = device === "mobile" ? 150 : 200;
+        body = (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+              gap,
+              maxHeight: rowHeightGuess * rows + gap * (rows - 1),
+              overflowY: "auto",
+            }}
+          >
+            {shown.map((post) => tile(post))}
+          </div>
+        );
+        break;
+      }
+      case "split": {
+        const perRow = Math.max(1, Math.min(device === "mobile" ? 2 : Math.max(1, cols - 1), Math.ceil(shown.length / 2)));
+        body = (
+          <div style={{ display: "flex", gap, flexDirection: device === "mobile" ? "column" : "row" }}>
+            <ProfileCard profile={profile} title={settings.title} style={{ flex: device === "mobile" ? "none" : "0 0 28%" }} />
+            <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
+              <div style={{ display: "grid", gridTemplateRows: "repeat(2, auto)", gridAutoFlow: "column", gridAutoColumns: `calc((100% - ${gap * (perRow - 1)}px) / ${perRow})`, gap, overflow: "hidden" }}>
+                {shown.map((post) => tile(post))}
+              </div>
+              {shown.length > perRow * 2 && <Arrow side="right" />}
+            </div>
+          </div>
+        );
+        break;
+      }
+      case "scattered": {
+        const side = (items: PreviewPost[], offset: number) => (
+          <div style={{ display: "flex", flexDirection: "column", gap, paddingTop: offset }}>{items.map((post) => tile(post))}</div>
+        );
+        body = (
+          <div style={{ display: "grid", gridTemplateColumns: device === "mobile" ? "1fr 1.2fr 1fr" : "1fr 1.25fr 1fr", gap, alignItems: "start" }}>
+            {side(shown.slice(0, 2), 28)}
+            <div style={{ display: "flex", flexDirection: "column", gap }}>
+              {shown[2] && tile(shown[2])}
+              <ProfileCard profile={profile} title={settings.title} />
+              {shown[3] && tile(shown[3])}
+            </div>
+            {side(shown.slice(4, 6), 28)}
+          </div>
+        );
+        break;
+      }
+      case "shop_grid":
+        body = (
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap }}>
+            {shown.map((post) => (
+              <div key={post.key} style={{ minWidth: 0 }}>
+                {tile(post)}
+                {post.productCount > 0 && <ProductStrip />}
+              </div>
+            ))}
+          </div>
+        );
+        break;
+      case "shop_slider": {
+        const slots = Math.max(1, Math.min(cols, shown.length));
+        body = (
+          <div style={{ position: "relative" }}>
+            <div style={{ display: "flex", gap, overflow: "hidden" }}>
+              {shown.map((post) => (
+                <div key={post.key} style={{ flex: "none", minWidth: 0, width: `calc((100% - ${gap * (slots - 1)}px) / ${slots})` }}>
+                  {tile(post)}
+                  {post.productCount > 0 && <ProductStrip />}
+                </div>
+              ))}
+            </div>
+            {shown.length > slots && (
+              <>
+                <Arrow side="left" />
+                <Arrow side="right" />
+              </>
+            )}
+          </div>
+        );
+        break;
+      }
+      case "grid":
+      default: {
+        // Same as the storefront: never more columns than posts.
+        const gridCols = Math.max(1, Math.min(cols, shown.length));
+        body = (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))`,
+              gap,
+              margin: "0 auto",
+              maxWidth: gridCols < cols ? `calc(${gridCols} * 340px + ${(gridCols - 1) * gap}px)` : undefined,
+            }}
+          >
+            {shown.map((post) => tile(post))}
+          </div>
+        );
+      }
+    }
+  }
+
+  const isFloating = settings.layout === "floating";
+  // Split profile and Scattered collage show the profile inside the layout.
+  const hasProfileCard = settings.layout === "split" || settings.layout === "scattered";
+
+  const mobile = device === "mobile";
+  const background = settings.background ?? "frame";
+  const sidePad = background === "transparent" ? 0 : mobile ? 14 : 24;
+  const vPad = (value: number | undefined) => value ?? 28;
+  const boxStyle: CSSProperties | undefined = isFloating
+    ? undefined
+    : {
+        paddingTop: vPad(settings.paddingTop),
+        paddingBottom: vPad(settings.paddingBottom),
+        paddingLeft: sidePad,
+        paddingRight: sidePad,
+        borderRadius: 14,
+        ...(background === "frame"
+          ? { border: "1.5px solid #e6cf8f", boxShadow: "0 8px 30px rgba(0,0,0,0.06)" }
+          : background === "color"
+            ? { background: settings.bgColor || "#ffffff" }
+            : {}),
+      };
+  // Same as the storefront: "Show title" with no text shows the default heading.
+  const titleText = settings.title || profile?.title || "";
+  const showTitle = settings.showTitle !== false && Boolean(titleText);
+  const showSubtitle = Boolean(settings.showSubtitle && settings.subtitle);
+  const showHeader = Boolean(settings.showProfile) && !hasProfileCard && posts.length > 0;
+  const hasHeading = !isFloating && (showHeader || ((showTitle || showSubtitle) && !hasProfileCard));
+  const align = (settings.titleAlign as CSSProperties["textAlign"]) || "center";
+
+  return (
+    <Frame device={device}>
+      <div style={boxStyle}>
+        {hasHeading && (
+          <div style={{ marginBottom: settings.headingGap ?? 12, textAlign: align }}>
+            {showHeader && (
+              <div style={{ marginBottom: (showTitle || showSubtitle) && !hasProfileCard ? 12 : 0 }}>
+                <ProfileHeader profile={profile} device={device} parts={settings} />
+              </div>
+            )}
+            {showTitle && !hasProfileCard && (
+              <h3
+                style={{
+                  margin: 0,
+                  fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+                  fontSize: settings.titleSize ?? (mobile ? 18 : 20),
+                  lineHeight: 1.3,
+                  fontWeight: FONT_WEIGHTS[settings.titleWeight ?? "bold"] ?? 700,
+                  color: settings.titleColor || "#111",
+                }}
+              >
+                {titleText}
+              </h3>
+            )}
+            {showSubtitle && !hasProfileCard && (
+              <p
+                style={{
+                  margin: showTitle ? "4px 0 0" : 0,
+                  fontSize: settings.subtitleSize ?? (mobile ? 12 : 14),
+                  color: settings.subtitleColor || "#555",
+                }}
+              >
+                {settings.subtitle}
+              </p>
+            )}
+          </div>
+        )}
+        {body}
+      </div>
+      {!isFloating && (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 20 }}>
+          {[0, 1].map((i) => (
+            <div key={i} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ aspectRatio: "4 / 3", borderRadius: 8, background: "#f2f2f2" }} />
+              <Skeleton width="80%" />
+              <Skeleton width="50%" />
+            </div>
+          ))}
+        </div>
+      )}
+    </Frame>
+  );
+}

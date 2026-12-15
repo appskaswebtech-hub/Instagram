@@ -13,5 +13,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     await db.session.deleteMany({ where: { shop } });
   }
 
+  // Shopify cancels the app subscription on uninstall. Drop the cached plan
+  // too, so a reinstall starts on Free and paid limits only return after the
+  // merchant approves a new charge. deleteMany is safe if this runs twice.
+  await db.shopPlan.deleteMany({ where: { shop } });
+
   return new Response();
 };

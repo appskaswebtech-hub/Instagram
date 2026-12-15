@@ -1,0 +1,179 @@
+// Idempotent, additive schema migration for live databases.
+//
+//   node --env-file=.env scripts/migrate-db.mjs            # apply
+//   node --env-file=.env scripts/migrate-db.mjs --dry-run  # only print the plan
+//
+// Why not `prisma db push`: the support-chat tables (prisma/support/schema.prisma)
+// live in the same database but are unknown to the main schema, so push would
+// DROP them. This script only ever adds columns/indexes, back-fills values and
+// replaces Feed's unique(shop) constraint with a plain index. No rows are
+// deleted and no column is removed. Every step checks the current state first,
+// so running it again is a no-op.
+import { PrismaClient } from "@prisma/client";
+
+const dryRun = process.argv.includes("--dry-run");
+const prisma = new PrismaClient();
+
+async function columnExists(table, column) {
+  const rows = await prisma.$queryRawUnsafe(
+    "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+    table,
+    column,
+  );
+  return Number(rows[0].n) > 0;
+}
+
+async function indexExists(table, index) {
+  const rows = await prisma.$queryRawUnsafe(
+    "SELECT COUNT(*) AS n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?",
+    table,
+    index,
+  );
+  return Number(rows[0].n) > 0;
+}
+
+async function run(description, sql) {
+  console.log(`${dryRun ? "[dry-run] would run" : "->"} ${description}`);
+  if (!dryRun) await prisma.$executeRawUnsafe(sql);
+}
+
+async function main() {
+  // 1. Collection tagging (ProductTag.kind). Existing rows become "product".
+  if (!(await columnExists("ProductTag", "kind"))) {
+    await run(
+      "add ProductTag.kind",
+      "ALTER TABLE `ProductTag` ADD COLUMN `kind` VARCHAR(191) NOT NULL DEFAULT 'product'",
+    );
+  }
+
+  // 2. Multi-feed columns on Feed.
+  if (!(await columnExists("Feed", "name"))) {
+    await run(
+      "add Feed.name",
+      "ALTER TABLE `Feed` ADD COLUMN `name` VARCHAR(191) NOT NULL DEFAULT 'Main feed'",
+    );
+  }
+  if (!(await columnExists("Feed", "isDefault"))) {
+    await run(
+      "add Feed.isDefault",
+      "ALTER TABLE `Feed` ADD COLUMN `isDefault` BOOLEAN NOT NULL DEFAULT false",
+    );
+  }
+  if (!(await columnExists("Feed", "status"))) {
+    await run(
+      "add Feed.status",
+      "ALTER TABLE `Feed` ADD COLUMN `status` VARCHAR(191) NOT NULL DEFAULT 'active'",
+    );
+  }
+
+  // 2b. Profile header: feed toggle + cached Instagram profile details.
+  //     Existing feeds keep showProfile = false, so they look the same.
+  if (!(await columnExists("Feed", "showProfile"))) {
+    await run(
+      "add Feed.showProfile",
+      "ALTER TABLE `Feed` ADD COLUMN `showProfile` BOOLEAN NOT NULL DEFAULT false",
+    );
+  }
+  if (!(await columnExists("InstagramAccount", "profilePictureUrl"))) {
+    await run(
+      "add InstagramAccount.profilePictureUrl",
+      "ALTER TABLE `InstagramAccount` ADD COLUMN `profilePictureUrl` TEXT NULL",
+    );
+  }
+  if (!(await columnExists("InstagramAccount", "followersCount"))) {
+    await run(
+      "add InstagramAccount.followersCount",
+      "ALTER TABLE `InstagramAccount` ADD COLUMN `followersCount` INTEGER NULL",
+    );
+  }
+  if (!(await columnExists("InstagramAccount", "mediaCount"))) {
+    await run(
+      "add InstagramAccount.mediaCount",
+      "ALTER TABLE `InstagramAccount` ADD COLUMN `mediaCount` INTEGER NULL",
+    );
+  }
+
+  // 2c. Feed editor settings (heading, spacing, background, counts...).
+  //     Every default reproduces the current storefront look.
+  const editorColumns = [
+    ["Feed", "postsLimit", "INTEGER NOT NULL DEFAULT 400"],
+    ["Feed", "showCounts", "BOOLEAN NOT NULL DEFAULT false"],
+    ["Feed", "showCaption", "BOOLEAN NOT NULL DEFAULT false"],
+    ["Feed", "showTitle", "BOOLEAN NOT NULL DEFAULT true"],
+    ["Feed", "titleSize", "INTEGER NULL"],
+    ["Feed", "titleWeight", "VARCHAR(191) NOT NULL DEFAULT 'bold'"],
+    ["Feed", "titleColor", "VARCHAR(191) NOT NULL DEFAULT ''"],
+    ["Feed", "titleAlign", "VARCHAR(191) NOT NULL DEFAULT 'center'"],
+    ["Feed", "showSubtitle", "BOOLEAN NOT NULL DEFAULT false"],
+    ["Feed", "subtitle", "TEXT NULL"],
+    ["Feed", "subtitleSize", "INTEGER NULL"],
+    ["Feed", "subtitleColor", "VARCHAR(191) NOT NULL DEFAULT ''"],
+    ["Feed", "headingGap", "INTEGER NOT NULL DEFAULT 12"],
+    ["Feed", "postGap", "INTEGER NULL"],
+    ["Feed", "paddingTop", "INTEGER NOT NULL DEFAULT 28"],
+    ["Feed", "paddingBottom", "INTEGER NOT NULL DEFAULT 28"],
+    ["Feed", "background", "VARCHAR(191) NOT NULL DEFAULT 'frame'"],
+    ["Feed", "bgColor", "VARCHAR(191) NOT NULL DEFAULT '#ffffff'"],
+    ["Feed", "profileAvatar", "BOOLEAN NOT NULL DEFAULT true"],
+    ["Feed", "profileName", "BOOLEAN NOT NULL DEFAULT true"],
+    ["Feed", "profileFollow", "BOOLEAN NOT NULL DEFAULT true"],
+    ["Feed", "profileFollowers", "BOOLEAN NOT NULL DEFAULT true"],
+    ["Feed", "profilePosts", "BOOLEAN NOT NULL DEFAULT true"],
+    ["Feed", "videoPlay", "VARCHAR(191) NOT NULL DEFAULT 'hover'"],
+    ["Feed", "overlayLogo", "BOOLEAN NOT NULL DEFAULT true"],
+    ["Feed", "overlayContent", "BOOLEAN NOT NULL DEFAULT false"],
+    ["Feed", "customCss", "TEXT NULL"],
+    ["InstagramPost", "likeCount", "INTEGER NULL"],
+    ["InstagramPost", "commentsCount", "INTEGER NULL"],
+  ];
+  for (const [table, column, definition] of editorColumns) {
+    if (!(await columnExists(table, column))) {
+      await run(
+        `add ${table}.${column}`,
+        `ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`,
+      );
+    }
+  }
+
+  // 3. Every shop's oldest feed becomes its default if it has none, so theme
+  //    blocks that don't name a feed keep showing exactly what they show today.
+  if (dryRun && !(await columnExists("Feed", "isDefault"))) {
+    console.log("[dry-run] would mark each shop's existing feed as default");
+  } else {
+    await run(
+      "mark each shop's oldest feed as default (shops without one)",
+      `UPDATE \`Feed\` f
+         JOIN (
+           SELECT shop, MIN(createdAt) AS firstCreated
+           FROM \`Feed\`
+           GROUP BY shop
+           HAVING SUM(isDefault) = 0
+         ) d ON d.shop = f.shop AND d.firstCreated = f.createdAt
+       SET f.isDefault = true`,
+    );
+  }
+
+  // 4. Replace unique(shop) with a plain index. Add the new index first so
+  //    lookups by shop never lose their index.
+  if (!(await indexExists("Feed", "Feed_shop_idx"))) {
+    await run("create index Feed_shop_idx", "CREATE INDEX `Feed_shop_idx` ON `Feed`(`shop`)");
+  }
+  if (await indexExists("Feed", "Feed_shop_key")) {
+    await run("drop unique constraint Feed_shop_key", "DROP INDEX `Feed_shop_key` ON `Feed`");
+  }
+
+  const [feeds, defaults] = await Promise.all([
+    prisma.$queryRawUnsafe("SELECT COUNT(*) AS n FROM `Feed`"),
+    (await columnExists("Feed", "isDefault"))
+      ? prisma.$queryRawUnsafe("SELECT COUNT(*) AS n FROM `Feed` WHERE isDefault = true")
+      : [{ n: "n/a" }],
+  ]);
+  console.log(`Done. Feeds: ${feeds[0].n}, default feeds: ${defaults[0].n}`);
+}
+
+main()
+  .catch((error) => {
+    console.error("Migration failed:", error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

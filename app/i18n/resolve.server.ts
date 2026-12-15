@@ -12,8 +12,10 @@ export async function resolveLocale(
   shop: string,
   request: Request,
 ): Promise<Locale> {
-  const feed = await prisma.feed.findUnique({
+  // Language is a shop-wide setting stored on every feed; read the default.
+  const feed = await prisma.feed.findFirst({
     where: { shop },
+    orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
     select: { language: true },
   });
   const override = feed?.language;

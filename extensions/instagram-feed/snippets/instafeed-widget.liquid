@@ -1,0 +1,2798 @@
+{% comment %}
+  Shared Instagram feed renderer used by the section block
+  (blocks/instagram_feed.liquid) and the app embed (blocks/instagram_embed.liquid).
+
+  Params:
+    root_id       - id of the element to render into (required)
+    force_layout  - optional layout that overrides the feed's own layout
+{% endcomment %}
+<style>
+  .instafeed-widget {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    padding: var(--instafeed-pt, 28px) var(--instafeed-px, 28px) var(--instafeed-pb, 28px);
+    border-radius: 18px;
+    border: 1.5px solid transparent;
+    background:
+      linear-gradient(#fff, #fff) padding-box,
+      linear-gradient(135deg, #b88a44, #f3e2b3 35%, #d4af37 60%, #8a6a2f) border-box;
+    box-shadow:
+      0 8px 30px rgba(0, 0, 0, 0.08),
+      0 0 0 1px rgba(212, 175, 55, 0.08);
+  }
+  /* Clean sans-serif heading; "Text size" in the editor overrides the size. */
+  .instafeed-widget .instafeed-title {
+    margin: 0 0 12px 0;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 20px;
+    line-height: 1.3;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  @media screen and (max-width: 749px) {
+    .instafeed-widget .instafeed-title {
+      font-size: 18px;
+    }
+  }
+  /* Heading block: profile row, title and subtitle (feed editor settings). */
+  .instafeed-heading {
+    margin: 0 0 var(--instafeed-heading-gap, 12px);
+  }
+  .instafeed-widget .instafeed-heading .instafeed-title,
+  .instafeed-widget .instafeed-heading .instafeed-profile {
+    margin: 0;
+  }
+  .instafeed-widget .instafeed-heading .instafeed-profile + * {
+    margin-top: 12px;
+  }
+  .instafeed-subtitle {
+    margin: 4px 0 0;
+    font-size: 14px;
+    line-height: 1.45;
+    opacity: 0.8;
+  }
+  .instafeed-widget .instafeed-heading .instafeed-subtitle:first-child {
+    margin-top: 0;
+  }
+  .instafeed-widget.instafeed-bg-transparent {
+    --instafeed-px: 0px;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .instafeed-widget.instafeed-bg-color {
+    background: var(--instafeed-bg, #fff);
+    border: none;
+    box-shadow: none;
+  }
+  .instafeed-counts {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    height: 26px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    pointer-events: none;
+  }
+  .instafeed-counts span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  /* Posts fill their grid cell. With fewer posts than columns the script
+     lowers the column count, so the row is always full and centred. */
+  .instafeed-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--instafeed-grid-cols-mobile, var(--instafeed-cols-mobile)), minmax(0, 1fr));
+    gap: var(--instafeed-gap);
+    align-items: start;
+    margin: 0 auto;
+  }
+  .instafeed-grid .instafeed-item {
+    width: 100%;
+  }
+  @media screen and (min-width: 750px) {
+    .instafeed-grid {
+      grid-template-columns: repeat(var(--instafeed-grid-cols-desktop, var(--instafeed-cols-desktop)), minmax(0, 1fr));
+    }
+  }
+  .instafeed-slider {
+    display: flex;
+    overflow-x: auto;
+    gap: var(--instafeed-gap);
+    scroll-snap-type: x mandatory;
+  }
+  /* Slides split the full width across min(columns, posts), so a feed with
+     only a few posts still fills the row instead of leaving empty space. */
+  .instafeed-slider {
+    scrollbar-width: none;
+  }
+  .instafeed-slider::-webkit-scrollbar {
+    display: none;
+  }
+  .instafeed-slider .instafeed-item {
+    flex: 0 0 calc((100% - (var(--instafeed-slider-cols, 2) - 1) * var(--instafeed-gap)) / var(--instafeed-slider-cols, 2));
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+  .instafeed-slider-wrap {
+    position: relative;
+  }
+  /* Flat posts with rounded corners. */
+  .instafeed-slider .instafeed-item:not(.instafeed-item--captioned) {
+    border-radius: var(--instafeed-radius);
+  }
+  /* Page dots under feed sliders (not the popup's .instafeed-dots). */
+  .instafeed-page-dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .instafeed-page-dots[hidden] {
+    display: none;
+  }
+  .instafeed-page-dots button {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: #d4d4d4;
+    cursor: pointer;
+    transition: width 0.25s ease, background 0.25s ease;
+  }
+  .instafeed-page-dots button[aria-current="true"] {
+    width: 18px;
+    background: #303030;
+  }
+  .instafeed-slider-wrap .instafeed-slide-btn[hidden] {
+    display: none;
+  }
+  /* Masonry: posts keep their natural aspect ratio in staggered columns. */
+  .instafeed-masonry {
+    column-count: var(--instafeed-cols-mobile);
+    column-gap: var(--instafeed-gap);
+  }
+  @media screen and (min-width: 750px) {
+    .instafeed-masonry {
+      column-count: var(--instafeed-cols-desktop);
+    }
+  }
+  .instafeed-masonry .instafeed-item {
+    break-inside: avoid;
+    margin-bottom: var(--instafeed-gap);
+  }
+  .instafeed-masonry .instafeed-item > img,
+  .instafeed-masonry .instafeed-item > video,
+  .instafeed-masonry .instafeed-item > a > img {
+    aspect-ratio: auto;
+    height: auto;
+  }
+
+  /* Collage: pages with a big post in the centre and small posts on both
+     sides (two rows). Each page is only as wide as the columns it uses, so a
+     few posts sit centred instead of stretching. */
+  .instafeed-collage-wrap {
+    position: relative;
+  }
+  .instafeed-collage-wrap .instafeed-slide-btn[hidden] {
+    display: none;
+  }
+  .instafeed-collage {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+  }
+  .instafeed-collage::-webkit-scrollbar {
+    display: none;
+  }
+  .instafeed-collage-slide {
+    flex: 0 0 100%;
+    display: flex;
+    justify-content: center;
+    scroll-snap-align: start;
+  }
+  .instafeed-collage-page {
+    display: grid;
+    grid-template-columns: repeat(var(--cl-cols, 6), minmax(0, 1fr));
+    gap: var(--instafeed-gap);
+    align-items: start;
+    width: calc(var(--cl-cols, 6) / 6 * 100%);
+    max-width: calc(var(--cl-cols, 6) * 170px + (var(--cl-cols, 6) - 1) * var(--instafeed-gap));
+  }
+  .instafeed-collage-page .instafeed-item {
+    border-radius: var(--instafeed-radius);
+  }
+  @media screen and (max-width: 749px) {
+    /* Small side tiles are tiny on phones: shrink their shop badge. */
+    .instafeed-widget .instafeed-collage-page .instafeed-item:not(:first-child) .instafeed-shop-badge {
+      left: 4px;
+      bottom: 4px;
+      transform: scale(0.7);
+      transform-origin: left bottom;
+    }
+  }
+  /* Highlight. Phones: the featured post full width, then a grid.
+     Desktop: pages of one featured post (2x2) plus two rows of posts beside
+     it; more posts go on the next page (arrows, dots, swipe). */
+  .instafeed-highlight-wrap {
+    position: relative;
+  }
+  .instafeed-highlight-wrap .instafeed-slide-btn[hidden] {
+    display: none;
+  }
+  .instafeed-highlight {
+    display: grid;
+    grid-template-columns: repeat(var(--instafeed-cols-mobile), minmax(0, 1fr));
+    gap: var(--instafeed-gap);
+  }
+  .instafeed-highlight .instafeed-item:first-child {
+    grid-column: 1 / -1;
+  }
+  @media screen and (min-width: 750px) {
+    .instafeed-highlight {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+      padding: 4px 0 22px;
+    }
+    .instafeed-highlight::-webkit-scrollbar {
+      display: none;
+    }
+    .instafeed-hl-page {
+      flex: 0 0 100%;
+      display: grid;
+      grid-template-columns: repeat(var(--instafeed-hl-cols, 5), minmax(0, 1fr));
+      gap: var(--instafeed-gap);
+      align-items: start;
+      scroll-snap-align: start;
+    }
+    .instafeed-hl-page .instafeed-item {
+      border-radius: var(--instafeed-radius);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.1);
+    }
+    .instafeed-highlight .instafeed-hl-page .instafeed-item:first-child {
+      grid-column: span 2;
+      grid-row: span 2;
+    }
+    .instafeed-highlight-wrap .instafeed-page-dots {
+      margin-top: -8px;
+    }
+  }
+
+
+  /* Coverflow: 3D carousel. The active post sits in the middle at full
+     size; neighbours are slightly smaller and tilted toward it. Positions are
+     set from JS via --cf-x / --cf-scale / --cf-rotate per item. */
+  .instafeed-coverflow {
+    position: relative;
+    overflow: hidden;
+    padding: 6px 0;
+  }
+  .instafeed-coverflow-track {
+    display: grid;
+    justify-items: center;
+    align-items: center;
+    perspective: 1400px;
+    touch-action: pan-y;
+    /* Phones show all three posts too: a bigger centre and two smaller sides. */
+    --instafeed-cf-width: 33%;
+  }
+  @media screen and (min-width: 750px) {
+    .instafeed-coverflow-track {
+      --instafeed-cf-width: 34%;
+    }
+  }
+  .instafeed-coverflow .instafeed-item {
+    grid-area: 1 / 1;
+    width: var(--instafeed-cf-width);
+    transform: translateX(var(--cf-x, 0)) scale(var(--cf-scale, 1)) rotateY(var(--cf-rotate, 0deg));
+    transform-origin: center center;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+    backface-visibility: hidden;
+    will-change: transform;
+  }
+  .instafeed-coverflow .instafeed-item.is-side {
+    cursor: pointer;
+  }
+  .instafeed-coverflow .instafeed-item.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .instafeed-coverflow .instafeed-slide-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 20;
+  }
+  .instafeed-coverflow .instafeed-slide-btn:hover {
+    transform: translateY(-50%) scale(1.06);
+  }
+  .instafeed-coverflow .instafeed-slide-btn[hidden] {
+    display: none;
+  }
+  .instafeed-coverflow img,
+  .instafeed-coverflow video {
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+  .instafeed-coverflow .instafeed-slide-prev { left: 10px; }
+  .instafeed-coverflow .instafeed-slide-next { right: 10px; }
+  @media (prefers-reduced-motion: reduce) {
+    .instafeed-coverflow .instafeed-item {
+      transition: none;
+    }
+  }
+
+  /* ---------- Instagram profile header (feed setting "showProfile") ---------- */
+  .instafeed-profile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin: 0 0 18px;
+    text-align: left;
+  }
+  .instafeed-widget .instafeed-profile-avatar {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    object-fit: cover;
+    cursor: default;
+    background: #eee;
+  }
+  .instafeed-profile-avatar--empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    background: linear-gradient(45deg, #f9ce34, #ee2a7b 55%, #6228d7);
+  }
+  .instafeed-profile-avatar--empty svg { width: 26px; height: 26px; }
+  .instafeed-profile-body {
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 22px;
+    row-gap: 2px;
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  .instafeed-profile-name {
+    font-weight: 700;
+    color: inherit;
+    text-decoration: none;
+  }
+  .instafeed-profile-follow {
+    color: #0064e0;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .instafeed-profile-follow:hover,
+  .instafeed-profile-name:hover {
+    text-decoration: underline;
+  }
+  .instafeed-profile-stat {
+    opacity: 0.75;
+  }
+  .instafeed-follow-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: #111;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .instafeed-follow-btn:hover { background: #333; }
+  @media screen and (max-width: 749px) {
+    /* Phones: avatar left, details across the full width (stats right-aligned). */
+    .instafeed-profile { gap: 10px; justify-content: flex-start; }
+    .instafeed-widget .instafeed-profile > .instafeed-profile-avatar { width: 42px; height: 42px; }
+    .instafeed-profile-body {
+      flex: 1;
+      min-width: 0;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 12px;
+      font-size: 14px;
+    }
+    .instafeed-profile-body > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .instafeed-profile-body > [style*="grid-column: 2"] { text-align: right; }
+    .instafeed-profile-name { font-size: 14px; }
+    .instafeed-profile-stat { font-size: 13px; }
+  }
+
+  /* ---------- Shared carousel chrome for the new layouts ---------- */
+  .instafeed-track-wrap {
+    position: relative;
+  }
+  .instafeed-track-wrap .instafeed-slide-btn[hidden] {
+    display: none;
+  }
+  .instafeed-hscroll {
+    display: flex;
+    gap: var(--instafeed-gap);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .instafeed-hscroll::-webkit-scrollbar { display: none; }
+
+  /* ---------- Stories bar: ring avatars above a grid ---------- */
+  .instafeed-stories-bar {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding: 4px 2px 14px;
+    margin-bottom: 4px;
+    scrollbar-width: none;
+    justify-content: safe center;
+  }
+  .instafeed-stories-bar::-webkit-scrollbar { display: none; }
+  .instafeed-story {
+    flex: none;
+    width: 64px;
+    height: 64px;
+    padding: 3px;
+    border: none;
+    border-radius: 50%;
+    background: linear-gradient(45deg, #f9ce34, #ee2a7b 55%, #6228d7);
+    cursor: pointer;
+  }
+  .instafeed-widget .instafeed-story img,
+  .instafeed-widget .instafeed-story video {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-sizing: border-box;
+    object-fit: cover;
+  }
+
+  /* ---------- Material carousel: one hero post + two narrower ones ---------- */
+  .instafeed-carousel {
+    display: flex;
+    gap: var(--instafeed-gap);
+    overflow: hidden;
+    touch-action: pan-y;
+  }
+  .instafeed-carousel .instafeed-item {
+    flex: 0 0 0;
+    flex-grow: 0;
+    min-width: 0;
+    opacity: 0;
+    border-radius: max(var(--instafeed-radius), 16px);
+    transition: flex-grow 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, margin 0.5s ease;
+    margin-right: calc(-1 * var(--instafeed-gap));
+  }
+  /* Grow ratios (not percentages) so the gaps are always accounted for. */
+  .instafeed-carousel .instafeed-item.is-hero {
+    flex-grow: 2;
+    opacity: 1;
+    margin-right: 0;
+  }
+  .instafeed-carousel .instafeed-item.is-next {
+    flex-grow: 1;
+    opacity: 1;
+    margin-right: 0;
+  }
+  .instafeed-widget .instafeed-carousel img,
+  .instafeed-widget .instafeed-carousel video {
+    height: 100%;
+    aspect-ratio: auto;
+    border-radius: max(var(--instafeed-radius), 16px);
+  }
+  .instafeed-carousel .instafeed-item > a {
+    display: block;
+    height: 100%;
+  }
+  @media screen and (max-width: 749px) {
+    .instafeed-carousel .instafeed-item.is-hero { flex-grow: 2.3; }
+    .instafeed-carousel .instafeed-item.is-next + .is-next { flex-grow: 0; opacity: 0; margin-right: calc(-1 * var(--instafeed-gap)); }
+  }
+
+  .instafeed-stories-grid .instafeed-item {
+    max-width: none;
+  }
+
+  /* ---------- Stacked cards: card grid that scrolls inside the box ---------- */
+  .instafeed-stacked {
+    display: grid;
+    grid-template-columns: repeat(var(--instafeed-cols-mobile), minmax(0, 1fr));
+    gap: var(--instafeed-gap);
+    overflow-y: auto;
+    padding-right: 4px;
+    scrollbar-width: thin;
+  }
+  @media screen and (min-width: 750px) {
+    .instafeed-stacked {
+      grid-template-columns: repeat(var(--instafeed-cols-desktop), minmax(0, 1fr));
+    }
+  }
+  .instafeed-stacked .instafeed-item {
+    border-radius: max(var(--instafeed-radius), 10px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  }
+
+  /* ---------- Split profile: profile card + 2-row post slider ---------- */
+  .instafeed-split {
+    display: grid;
+    grid-template-columns: minmax(200px, 26%) minmax(0, 1fr);
+    gap: calc(var(--instafeed-gap) + 8px);
+    align-items: stretch;
+  }
+  .instafeed-profile-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 20px 14px;
+    border-radius: max(var(--instafeed-radius), 12px);
+    background: #fff;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+    text-align: center;
+    font-size: 13px;
+  }
+  .instafeed-profile-card .instafeed-profile-avatar { width: 64px; height: 64px; }
+  .instafeed-profile-card-title {
+    margin: 4px 0 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .instafeed-profile-card .instafeed-follow-btn { margin-top: 8px; }
+  .instafeed-split-track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-columns: calc((100% - (var(--instafeed-split-cols, 3) - 1) * var(--instafeed-gap)) / var(--instafeed-split-cols, 3));
+    gap: var(--instafeed-gap);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .instafeed-split-track::-webkit-scrollbar { display: none; }
+  .instafeed-split-track .instafeed-item { scroll-snap-align: start; }
+  @media screen and (max-width: 749px) {
+    .instafeed-split { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- Scattered collage: 3 columns, profile card in the middle ---------- */
+  .instafeed-scattered {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--instafeed-gap);
+    align-items: start;
+  }
+  .instafeed-scattered-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--instafeed-gap);
+  }
+  .instafeed-scattered-col--side { margin-top: 18px; }
+  .instafeed-widget .instafeed-scattered-col--mid .instafeed-item img,
+  .instafeed-widget .instafeed-scattered-col--mid .instafeed-item video {
+    aspect-ratio: 2 / 1;
+  }
+  @media screen and (max-width: 749px) {
+    .instafeed-scattered { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .instafeed-scattered-col--mid { grid-column: 1 / -1; order: -1; }
+    .instafeed-scattered-col--side { margin-top: 0; }
+  }
+
+  /* ---------- Shoppable grid / slider: product card under each post ---------- */
+  .instafeed-shop-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--instafeed-grid-cols-mobile, var(--instafeed-cols-mobile)), minmax(0, 1fr));
+    gap: calc(var(--instafeed-gap) + 6px);
+    margin: 0 auto;
+  }
+  @media screen and (min-width: 750px) {
+    .instafeed-shop-grid {
+      grid-template-columns: repeat(var(--instafeed-grid-cols-desktop, var(--instafeed-cols-desktop)), minmax(0, 1fr));
+    }
+  }
+  .instafeed-shop-slider .instafeed-shop-item {
+    flex: 0 0 calc((100% - (var(--instafeed-slider-cols, 3) - 1) * var(--instafeed-gap)) / var(--instafeed-slider-cols, 3));
+    scroll-snap-align: start;
+    min-width: 0;
+  }
+  .instafeed-shop-item {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .instafeed-shop-item .instafeed-card {
+    padding: 8px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    border-radius: 10px;
+    background: #fff;
+  }
+  .instafeed-shop-item .instafeed-card-actions .instafeed-btn:not(.instafeed-btn-primary) {
+    display: none;
+  }
+  .instafeed-shop-more {
+    font-size: 12px;
+    opacity: 0.7;
+    text-align: center;
+  }
+
+  .instafeed-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--instafeed-gap);
+  }
+  .instafeed-list .instafeed-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .instafeed-list .instafeed-item img,
+  .instafeed-list .instafeed-item video {
+    width: var(--instafeed-size, 120px);
+    flex: 0 0 auto;
+  }
+  .instafeed-widget.instafeed-shape-circle img,
+  .instafeed-widget.instafeed-shape-circle video {
+    width: var(--instafeed-size);
+    height: var(--instafeed-size);
+    aspect-ratio: 1 / 1;
+    max-width: var(--instafeed-size);
+  }
+  .instafeed-list-caption {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .instafeed-widget.instafeed-is-floating {
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  .instafeed-floating {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    width: 90px;
+    height: 90px;
+    padding: 0;
+    border: 3px solid #fff;
+    background: #fff;
+    z-index: 999;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    border-radius: var(--instafeed-radius);
+    overflow: visible;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .instafeed-floating:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+  }
+  .instafeed-floating-left {
+    right: auto;
+    left: 24px;
+  }
+  .instafeed-widget .instafeed-floating img {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: inherit;
+    overflow: hidden;
+  }
+  .instafeed-floating-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
+  }
+  .instafeed-floating-left .instafeed-floating-badge {
+    right: auto;
+    left: -8px;
+  }
+  @media screen and (max-width: 749px) {
+    .instafeed-floating {
+      width: 68px;
+      height: 68px;
+      bottom: 16px;
+      right: 16px;
+    }
+    .instafeed-floating-left {
+      right: auto;
+      left: 16px;
+    }
+    .instafeed-hide-mobile {
+      display: none !important;
+    }
+  }
+  .instafeed-item {
+    position: relative;
+    overflow: hidden;
+  }
+  .instafeed-item img,
+  .instafeed-item video {
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .instafeed-item:hover img,
+  .instafeed-item:hover video {
+    transform: scale(1.07);
+  }
+  /* Hover: soft dark veil with an Instagram glyph (not over videos, which
+     already show a play button). */
+  .instafeed-item::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: var(--instafeed-radius);
+    pointer-events: none;
+    opacity: 0;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8'%3E%3Crect x='3' y='3' width='18' height='18' rx='5'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Ccircle cx='17.5' cy='6.5' r='1' fill='white' stroke='none'/%3E%3C/svg%3E") center / 30px 30px no-repeat,
+      linear-gradient(180deg, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.38));
+    transition: opacity 0.3s ease;
+  }
+  .instafeed-item.instafeed-item--video::after {
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.3));
+  }
+  .instafeed-item:hover::after {
+    opacity: 1;
+  }
+  .instafeed-overlay-nologo .instafeed-item::after {
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.45));
+  }
+  .instafeed-overlay-off .instafeed-item::after {
+    display: none;
+  }
+  /* With a caption under the post, the veil covers the image only. */
+  .instafeed-item--captioned::after {
+    bottom: auto;
+    height: auto;
+    aspect-ratio: var(--instafeed-aspect-ratio);
+  }
+  .instafeed-masonry .instafeed-item--captioned::after {
+    display: none;
+  }
+  /* Keep the shop badge on the image, not over the caption below it. */
+  .instafeed-widget .instafeed-item--captioned .instafeed-shop-badge {
+    top: 10px;
+    bottom: auto;
+  }
+  .instafeed-caption {
+    margin: 8px 2px 0;
+    font-size: 13px;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  /* "Show content" overlay: the caption fades in over the post on hover. */
+  .instafeed-hover-caption {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 12px 14px;
+    color: #fff;
+    font-size: 13px;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  .instafeed-item:hover .instafeed-hover-caption {
+    opacity: 1;
+    transform: none;
+  }
+  .instafeed-item--captioned .instafeed-hover-caption {
+    display: none;
+  }
+  .instafeed-item .instafeed-shop-badge ~ .instafeed-hover-caption,
+  .instafeed-item:has(.instafeed-shop-badge) .instafeed-hover-caption {
+    padding-bottom: 48px;
+  }
+  @media (hover: none) {
+    .instafeed-hover-caption { display: none; }
+  }
+  .instafeed-list .instafeed-item::after,
+  .instafeed-coverflow .instafeed-item::after {
+    display: none;
+  }
+  .instafeed-widget .instafeed-play-btn {
+    z-index: 2;
+  }
+  @media (hover: none) {
+    .instafeed-item::after { display: none; }
+  }
+  .instafeed-play-btn {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+    top: 50%;
+    left: 50%;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .instafeed-play-btn:hover {
+    background: rgba(0, 0, 0, 0.65);
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+  .instafeed-widget img,
+  .instafeed-widget video {
+    width: 100%;
+    aspect-ratio: var(--instafeed-aspect-ratio);
+    object-fit: var(--instafeed-fit, cover);
+    border-radius: var(--instafeed-radius);
+    display: block;
+    cursor: pointer;
+  }
+  @keyframes instafeed-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes instafeed-pop {
+    from { opacity: 0; transform: translateY(12px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes instafeed-sheet {
+    from { transform: translateY(100%); }
+    to { transform: none; }
+  }
+
+  /* ---------- Popup / modal ---------- */
+  .instafeed-popup-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 72px;
+    background: rgba(12, 12, 12, 0.78);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    animation: instafeed-fade 0.2s ease;
+  }
+  .instafeed-modal {
+    position: relative;
+    display: flex;
+    width: min(1040px, 100%);
+    height: min(86vh, 720px);
+    min-width: 0;
+    max-width: 100%;
+    background: #fff;
+    color: #111;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+    font-size: 14px;
+    line-height: 1.45;
+    animation: instafeed-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .instafeed-modal-media {
+    position: relative;
+    flex: 1 1 58%;
+    min-width: 0;
+    background: #0b0b0b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .instafeed-modal-media img,
+  .instafeed-modal-media video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    min-width: 0;
+    object-fit: contain;
+    border-radius: 0;
+    aspect-ratio: auto;
+    cursor: default;
+  }
+  .instafeed-modal-media iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
+  }
+  .instafeed-slide-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.88);
+    color: #111;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    transition: background 0.15s ease, transform 0.15s ease;
+    z-index: 2;
+  }
+  .instafeed-slide-btn:hover {
+    background: #fff;
+    transform: translateY(-50%) scale(1.06);
+  }
+  .instafeed-slide-prev { left: 12px; }
+  .instafeed-slide-next { right: 12px; }
+  .instafeed-dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 14px;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    z-index: 2;
+  }
+  .instafeed-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.45);
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+  .instafeed-dot.is-active {
+    background: #fff;
+    transform: scale(1.25);
+  }
+  .instafeed-modal-side {
+    flex: 1 1 42%;
+    max-width: 420px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid #efefef;
+  }
+  .instafeed-modal-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 60px;
+    padding: 12px 56px 12px 20px;
+    border-bottom: 1px solid #efefef;
+  }
+  .instafeed-ig-avatar {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    background: radial-gradient(circle at 30% 107%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
+  }
+  .instafeed-modal-header-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+  }
+  .instafeed-modal-header a {
+    font-size: 12px;
+    font-weight: 600;
+    color: #111;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    white-space: nowrap;
+  }
+  .instafeed-modal-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 20px 24px;
+    overscroll-behavior: contain;
+  }
+  .instafeed-modal-caption {
+    margin: 0;
+    color: #262626;
+    white-space: pre-line;
+    word-break: break-word;
+  }
+  .instafeed-modal-caption.is-clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .instafeed-link-btn {
+    margin-top: 4px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #737373;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .instafeed-shop-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 20px 0 12px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .instafeed-shop-heading:first-child { margin-top: 0; }
+  .instafeed-count {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #111;
+    color: #fff;
+    font-size: 11px;
+    letter-spacing: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .instafeed-modal-close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 3;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: #f2f2f2;
+    color: #111;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .instafeed-modal-close:hover { background: #e6e6e6; }
+  .instafeed-popup-post-nav {
+    position: fixed;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 2147483001;
+    transition: background 0.2s ease, transform 0.2s ease;
+  }
+  .instafeed-popup-post-nav:hover {
+    background: rgba(255, 255, 255, 0.24);
+    transform: translateY(-50%) scale(1.06);
+  }
+  .instafeed-popup-post-nav-prev { left: 16px; }
+  .instafeed-popup-post-nav-next { right: 16px; }
+
+  @media screen and (max-width: 749px) {
+    .instafeed-popup-overlay {
+      padding: 0;
+      align-items: flex-end;
+    }
+    .instafeed-modal {
+      flex-direction: column;
+      width: 100%;
+      height: auto;
+      max-height: 94vh;
+      border-radius: 18px 18px 0 0;
+      animation: instafeed-sheet 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .instafeed-modal-media {
+      flex: none;
+      width: 100%;
+      height: 48vh;
+    }
+    .instafeed-modal-media img,
+    .instafeed-modal-media video {
+      max-height: 48vh;
+    }
+    .instafeed-modal-side {
+      flex: 1;
+      max-width: none;
+      min-height: 0;
+      border-left: none;
+    }
+    .instafeed-modal-close {
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+    .instafeed-modal-header { padding-right: 20px; }
+    .instafeed-popup-post-nav { display: none; }
+  }
+
+  /* ---------- Product / collection cards ---------- */
+  .instafeed-shop-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .instafeed-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border: 1px solid #ececec;
+    border-radius: 12px;
+    background: #fff;
+    color: #111;
+    text-align: left;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .instafeed-card:hover {
+    border-color: #d9d9d9;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+  }
+  .instafeed-card-thumb,
+  .instafeed-widget .instafeed-item .instafeed-card-thumb {
+    flex: none;
+    width: 64px;
+    height: 64px;
+    max-width: none;
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    object-fit: cover;
+    background: #f4f4f4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #9a9a9a;
+    cursor: pointer;
+    transform: none;
+  }
+  .instafeed-card-info {
+    flex: 1;
+    min-width: 0;
+  }
+  .instafeed-card-eyebrow {
+    margin: 0 0 2px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8a8a8a;
+  }
+  .instafeed-card-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: inherit;
+    text-decoration: none;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .instafeed-card-title:hover { text-decoration: underline; }
+  .instafeed-card-price {
+    margin: 3px 0 0;
+    font-size: 13px;
+    color: #555;
+  }
+  .instafeed-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .instafeed-btn {
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid #111;
+    background: #fff;
+    color: #111;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  }
+  .instafeed-btn:hover { background: #f3f3f3; }
+  .instafeed-btn-primary {
+    background: #111;
+    color: #fff;
+  }
+  .instafeed-btn-primary:hover { background: #333; }
+  .instafeed-btn[disabled] {
+    opacity: 0.7;
+    cursor: default;
+  }
+  .instafeed-btn.is-success {
+    background: #1a7f37;
+    border-color: #1a7f37;
+    color: #fff;
+  }
+  .instafeed-btn.is-error {
+    background: #c62828;
+    border-color: #c62828;
+    color: #fff;
+  }
+
+  /* ---------- Tile badge + quick panel ---------- */
+  .instafeed-shop-badge {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.95);
+    color: #111;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .instafeed-shop-badge:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  }
+  .instafeed-quick-panel {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    z-index: 3;
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
+    padding: 10px;
+    background: #fff;
+    color: #111;
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+    font-size: 13px;
+    animation: instafeed-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .instafeed-quick-panel[hidden] { display: none; }
+  .instafeed-quick-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .instafeed-quick-close {
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: #f2f2f2;
+    color: #111;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .instafeed-quick-panel .instafeed-shop-list { gap: 6px; }
+  .instafeed-quick-panel .instafeed-card {
+    padding: 6px;
+    gap: 8px;
+    border-radius: 10px;
+  }
+  .instafeed-quick-panel .instafeed-card-thumb,
+  .instafeed-widget .instafeed-item .instafeed-quick-panel .instafeed-card-thumb {
+    width: 44px;
+    height: 44px;
+  }
+  .instafeed-quick-panel .instafeed-card-title {
+    font-size: 12px;
+    -webkit-line-clamp: 1;
+  }
+  .instafeed-quick-panel .instafeed-card-price { font-size: 12px; margin-top: 1px; }
+  .instafeed-quick-panel .instafeed-card-actions { margin-top: 5px; gap: 4px; }
+  .instafeed-quick-panel .instafeed-btn {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+  .instafeed-shop-badge[hidden] { display: none; }
+</style>
+
+<script>
+  (function () {
+    var root = document.getElementById('{{ root_id }}');
+    if (!root) return;
+    // Set by the app embed: always render this layout (e.g. "floating"),
+    // whatever layout the feed itself uses.
+    var forcedLayout = '{{ force_layout | default: "" }}';
+    var spacingMap = { none: 0, small: 8, medium: 16, large: 24 };
+    var sizeMap = { small: 80, medium: 140, large: 220, xlarge: 300 };
+    var allPosts = [];
+
+    var STOREFRONT_I18N = {
+      en: {
+        adding: 'Adding...',
+        added: 'Added!',
+        error: 'Error',
+        shopNow: 'Shop now',
+        shopCollection: 'Shop collection',
+        collectionLabel: 'Collection',
+        addToCart: 'Add to cart',
+        viewOriginal: 'View original',
+        noPosts: 'No Instagram posts yet.',
+        unableToLoad: 'Unable to load Instagram feed.',
+        view: 'View',
+        shopTheLook: 'Shop the look',
+        more: 'more',
+        less: 'less',
+        viewOnInstagram: 'View on Instagram',
+        close: 'Close',
+        previous: 'Previous',
+        next: 'Next',
+        follow: 'Follow',
+        followers: 'Followers',
+        postsLabel: 'Posts',
+        followUs: 'Follow us on Instagram',
+      },
+      de: {
+        adding: 'Wird hinzugefügt...',
+        added: 'Hinzugefügt!',
+        error: 'Fehler',
+        shopNow: 'Jetzt einkaufen',
+        shopCollection: 'Kollektion ansehen',
+        collectionLabel: 'Kollektion',
+        addToCart: 'In den Warenkorb',
+        viewOriginal: 'Original ansehen',
+        noPosts: 'Noch keine Instagram-Beiträge.',
+        unableToLoad: 'Instagram-Feed konnte nicht geladen werden.',
+        view: 'Ansehen',
+        shopTheLook: 'Shop the Look',
+        more: 'mehr',
+        less: 'weniger',
+        viewOnInstagram: 'Auf Instagram ansehen',
+        close: 'Schließen',
+        previous: 'Zurück',
+        next: 'Weiter',
+        follow: 'Folgen',
+        followers: 'Follower',
+        postsLabel: 'Beiträge',
+        followUs: 'Folge uns auf Instagram',
+      },
+      es: {
+        adding: 'Agregando...',
+        added: '¡Agregado!',
+        error: 'Error',
+        shopNow: 'Comprar ahora',
+        shopCollection: 'Ver colección',
+        collectionLabel: 'Colección',
+        addToCart: 'Agregar al carrito',
+        viewOriginal: 'Ver original',
+        noPosts: 'Aún no hay publicaciones de Instagram.',
+        unableToLoad: 'No se pudo cargar el feed de Instagram.',
+        view: 'Ver',
+        shopTheLook: 'Compra el look',
+        more: 'más',
+        less: 'menos',
+        viewOnInstagram: 'Ver en Instagram',
+        close: 'Cerrar',
+        previous: 'Anterior',
+        next: 'Siguiente',
+        follow: 'Seguir',
+        followers: 'Seguidores',
+        postsLabel: 'Publicaciones',
+        followUs: 'Síguenos en Instagram',
+      },
+      fr: {
+        adding: 'Ajout...',
+        added: 'Ajouté !',
+        error: 'Erreur',
+        shopNow: 'Acheter',
+        shopCollection: 'Voir la collection',
+        collectionLabel: 'Collection',
+        addToCart: 'Ajouter au panier',
+        viewOriginal: 'Voir l\'original',
+        noPosts: 'Aucune publication Instagram pour le moment.',
+        unableToLoad: 'Impossible de charger le flux Instagram.',
+        view: 'Voir',
+        shopTheLook: 'Shopper le look',
+        more: 'plus',
+        less: 'moins',
+        viewOnInstagram: 'Voir sur Instagram',
+        close: 'Fermer',
+        previous: 'Précédent',
+        next: 'Suivant',
+        follow: 'Suivre',
+        followers: 'Abonnés',
+        postsLabel: 'Publications',
+        followUs: 'Suivez-nous sur Instagram',
+      },
+      it: {
+        adding: 'Aggiunta in corso...',
+        added: 'Aggiunto!',
+        error: 'Errore',
+        shopNow: 'Acquista ora',
+        shopCollection: 'Vedi collezione',
+        collectionLabel: 'Collezione',
+        addToCart: 'Aggiungi al carrello',
+        viewOriginal: 'Visualizza originale',
+        noPosts: 'Ancora nessun post di Instagram.',
+        unableToLoad: 'Impossibile caricare il feed di Instagram.',
+        view: 'Vedi',
+        shopTheLook: 'Acquista il look',
+        more: 'altro',
+        less: 'meno',
+        viewOnInstagram: 'Vedi su Instagram',
+        close: 'Chiudi',
+        previous: 'Precedente',
+        next: 'Successivo',
+        follow: 'Segui',
+        followers: 'Follower',
+        postsLabel: 'Post',
+        followUs: 'Seguici su Instagram',
+      },
+    };
+    var ti = STOREFRONT_I18N.en;
+
+    function aspectRatioCss(value) {
+      return (value || '3:4').replace(':', ' / ');
+    }
+
+    // A tile spanning two rows is half as wide relative to its height.
+    function tallAspectRatioCss(value) {
+      var parts = (value || '3:4').split(':');
+      var w = parseFloat(parts[0]) || 3;
+      var h = parseFloat(parts[1]) || 4;
+      return w + ' / ' + (h * 2);
+    }
+
+    function setupCoverflow(wrap, track) {
+      var items = Array.prototype.slice.call(track.children);
+      var count = items.length;
+      if (!count) return;
+      // Wrap around only when there are enough posts to fill both sides
+      // without the same post appearing twice.
+      var loop = count >= 5;
+      // Start in the middle (3 posts -> the 2nd) so both sides are filled.
+      var active = Math.min(Math.floor((count - 1) / 2), 2);
+
+      function offsetOf(index) {
+        var offset = index - active;
+        if (loop) {
+          if (offset > count / 2) offset -= count;
+          if (offset < -count / 2) offset += count;
+        }
+        return offset;
+      }
+
+      function render() {
+        items.forEach(function (item, index) {
+          var offset = offsetOf(index);
+          var distance = Math.abs(offset);
+          var direction = offset < 0 ? -1 : 1;
+          // Neighbours sit edge to edge with the centre post; anything past
+          // the second neighbour is parked off-screen and hidden.
+          var x = distance === 0 ? 0 : direction * (distance === 1 ? 96 : 180);
+          var scale = distance === 0 ? 1 : distance === 1 ? 0.9 : 0.8;
+          var rotate = distance === 0 ? 0 : -direction * 14;
+          item.style.setProperty('--cf-x', 'calc(' + x + '% + ' + (direction * distance) + ' * var(--instafeed-gap))');
+          item.style.setProperty('--cf-scale', scale);
+          item.style.setProperty('--cf-rotate', rotate + 'deg');
+          item.style.zIndex = String(10 - distance);
+          item.classList.toggle('is-center', distance === 0);
+          item.classList.toggle('is-side', distance === 1);
+          // Only the centre and its two neighbours are visible; the rest wait
+          // just off-screen so they slide in smoothly.
+          item.classList.toggle('is-hidden', distance > 1);
+          item.setAttribute('aria-hidden', distance > 1 ? 'true' : 'false');
+        });
+        if (prev && next && !loop) {
+          prev.hidden = active === 0;
+          next.hidden = active === count - 1;
+        }
+      }
+
+      function go(index) {
+        active = loop ? (index + count) % count : Math.max(0, Math.min(count - 1, index));
+        render();
+      }
+
+      var prev = null;
+      var next = null;
+      // With 3 or fewer posts everything is already on screen (tap a side
+      // post to centre it), so arrows only appear for longer feeds.
+      if (count > 3) {
+        prev = iconButton('instafeed-slide-btn instafeed-slide-prev', ICONS.prev, ti.previous);
+        prev.onclick = function () { go(active - 1); };
+        next = iconButton('instafeed-slide-btn instafeed-slide-next', ICONS.next, ti.next);
+        next.onclick = function () { go(active + 1); };
+        wrap.appendChild(prev);
+        wrap.appendChild(next);
+      }
+
+      // Clicking a side post brings it to the centre instead of opening it.
+      // Capture phase so the post's own popup/link handler never runs.
+      track.addEventListener('click', function (event) {
+        if (swiped) {
+          swiped = false;
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        var item = event.target.closest('.instafeed-item');
+        if (item && !item.classList.contains('is-center')) {
+          event.preventDefault();
+          event.stopPropagation();
+          go(items.indexOf(item));
+        }
+      }, true);
+
+      // Swipe on touch screens and drag with a mouse.
+      var startX = null;
+      var swiped = false;
+      track.addEventListener('pointerdown', function (event) {
+        startX = event.clientX;
+        swiped = false;
+      });
+      track.addEventListener('pointerup', function (event) {
+        if (startX === null) return;
+        var dx = event.clientX - startX;
+        startX = null;
+        if (Math.abs(dx) > 40) {
+          swiped = true;
+          go(active + (dx < 0 ? 1 : -1));
+        }
+      });
+      track.addEventListener('pointercancel', function () { startX = null; });
+
+      wrap.addEventListener('keydown', function (event) {
+        if (event.key === 'ArrowLeft') go(active - 1);
+        if (event.key === 'ArrowRight') go(active + 1);
+      });
+
+      render();
+    }
+
+    var ICONS = {
+      heart: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.5 1.1 4.3 2.4.8-1.3 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"></path></svg>',
+      comment: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.9 2 11.6c0 2.4 1.2 4.6 3.1 6.1L4.4 21l3.9-1.9c1.2.4 2.4.6 3.7.6 5.5 0 10-3.9 10-8.6S17.5 3 12 3z"></path></svg>',
+      bag: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><path d="M3 6h18"></path><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
+      close: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>',
+      prev: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>',
+      next: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>',
+      instagram: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle></svg>',
+      collection: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>',
+    };
+
+    function el(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text != null) node.textContent = text;
+      return node;
+    }
+
+    function iconButton(className, icon, label) {
+      var btn = el('button', className);
+      btn.type = 'button';
+      btn.innerHTML = icon;
+      btn.setAttribute('aria-label', label);
+      return btn;
+    }
+
+    function formatMoney(amount, currencyCode) {
+      var value = parseFloat(amount);
+      if (isNaN(value)) return '';
+      try {
+        return new Intl.NumberFormat(document.documentElement.lang || undefined, {
+          style: 'currency',
+          currency: currencyCode || 'USD',
+        }).format(value);
+      } catch (e) {
+        return (currencyCode ? currencyCode + ' ' : '') + value.toFixed(2);
+      }
+    }
+
+    function flashButton(button, text, stateClass, originalText) {
+      button.textContent = text;
+      if (stateClass) button.classList.add(stateClass);
+      setTimeout(function () {
+        button.textContent = originalText;
+        button.disabled = false;
+        if (stateClass) button.classList.remove(stateClass);
+      }, 1600);
+    }
+
+    function addToCart(variantId, button) {
+      var originalText = button.textContent;
+      button.textContent = ti.adding;
+      button.disabled = true;
+      var numericId = String(variantId).split('/').pop();
+      fetch(routeRoot() + 'cart/add.js', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ items: [{ id: numericId, quantity: 1 }] }),
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error('Add to cart failed');
+          return res.json();
+        })
+        .then(function (data) {
+          flashButton(button, ti.added, 'is-success', originalText);
+          // Let themes that listen for these refresh their cart drawer/count.
+          document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true }));
+          document.dispatchEvent(new CustomEvent('instafeed:added-to-cart', { bubbles: true, detail: data }));
+        })
+        .catch(function () {
+          flashButton(button, ti.error, 'is-error', originalText);
+        });
+    }
+
+    function routeRoot() {
+      var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+      return root.charAt(root.length - 1) === '/' ? root : root + '/';
+    }
+
+    function buildThumb(imageUrl, alt, href, fallbackIcon) {
+      var link = el('a');
+      link.href = href;
+      link.tabIndex = -1;
+      link.setAttribute('aria-hidden', 'true');
+      if (imageUrl) {
+        var img = el('img', 'instafeed-card-thumb');
+        img.src = imageUrl;
+        img.alt = alt;
+        img.loading = 'lazy';
+        link.appendChild(img);
+      } else {
+        var placeholder = el('span', 'instafeed-card-thumb');
+        placeholder.innerHTML = fallbackIcon || ICONS.bag;
+        link.appendChild(placeholder);
+      }
+      return link;
+    }
+
+    function buildProductCard(product) {
+      var href = routeRoot() + 'products/' + encodeURIComponent(product.handle);
+      var card = el('div', 'instafeed-card');
+      card.appendChild(buildThumb(product.imageUrl, product.title, href));
+
+      var info = el('div', 'instafeed-card-info');
+      var title = el('a', 'instafeed-card-title', product.title);
+      title.href = href;
+      info.appendChild(title);
+
+      var price = formatMoney(product.price, product.currencyCode);
+      if (price) info.appendChild(el('p', 'instafeed-card-price', price));
+
+      var actions = el('div', 'instafeed-card-actions');
+      if (product.variantId) {
+        var addBtn = el('button', 'instafeed-btn instafeed-btn-primary', ti.addToCart);
+        addBtn.type = 'button';
+        addBtn.onclick = function (event) {
+          event.stopPropagation();
+          addToCart(product.variantId, addBtn);
+        };
+        actions.appendChild(addBtn);
+      }
+      var view = el('a', 'instafeed-btn', ti.view);
+      view.href = href;
+      actions.appendChild(view);
+      info.appendChild(actions);
+
+      card.appendChild(info);
+      return card;
+    }
+
+    function buildCollectionCard(collection) {
+      var href = routeRoot() + 'collections/' + encodeURIComponent(collection.handle);
+      var card = el('div', 'instafeed-card instafeed-card--collection');
+      card.appendChild(buildThumb(collection.imageUrl, collection.title, href, ICONS.collection));
+
+      var info = el('div', 'instafeed-card-info');
+      info.appendChild(el('p', 'instafeed-card-eyebrow', ti.collectionLabel));
+      var title = el('a', 'instafeed-card-title', collection.title);
+      title.href = href;
+      info.appendChild(title);
+
+      var actions = el('div', 'instafeed-card-actions');
+      var shopLink = el('a', 'instafeed-btn instafeed-btn-primary', ti.shopCollection);
+      shopLink.href = href;
+      actions.appendChild(shopLink);
+      info.appendChild(actions);
+
+      card.appendChild(info);
+      return card;
+    }
+
+    function shoppableCount(post) {
+      return (post.products ? post.products.length : 0) +
+        (post.collections ? post.collections.length : 0);
+    }
+
+    function isShoppable(post) {
+      return shoppableCount(post) > 0;
+    }
+
+    function buildShopList(post) {
+      var list = el('div', 'instafeed-shop-list');
+      (post.products || []).forEach(function (product) {
+        list.appendChild(buildProductCard(product));
+      });
+      (post.collections || []).forEach(function (collection) {
+        list.appendChild(buildCollectionCard(collection));
+      });
+      return list;
+    }
+
+    var openQuickPanel = null;
+
+    function buildProductBadge(post, postIndex) {
+      var wrap = el('div');
+      var count = shoppableCount(post);
+
+      var badge = el('button', 'instafeed-shop-badge');
+      badge.type = 'button';
+      badge.innerHTML = ICONS.bag;
+      badge.appendChild(el('span', null, String(count)));
+      badge.setAttribute('aria-label', ti.shopTheLook + ' (' + count + ')');
+      badge.setAttribute('aria-expanded', 'false');
+
+      var panel = el('div', 'instafeed-quick-panel');
+      panel.hidden = true;
+      var header = el('div', 'instafeed-quick-header');
+      header.appendChild(el('span', null, ti.shopTheLook));
+      var closeBtn = iconButton('instafeed-quick-close', ICONS.close, ti.close);
+      header.appendChild(closeBtn);
+      panel.appendChild(header);
+      panel.appendChild(buildShopList(post));
+
+      function setOpen(open) {
+        if (open && openQuickPanel && openQuickPanel !== setOpen) openQuickPanel(false);
+        panel.hidden = !open;
+        badge.hidden = open;
+        badge.setAttribute('aria-expanded', String(open));
+        openQuickPanel = open ? setOpen : null;
+      }
+
+      badge.onclick = function (event) {
+        event.stopPropagation();
+        // Tiles that are too narrow for the quick panel (e.g. 2-column mobile
+        // grids) open the full "Shop the look" popup instead.
+        var tile = wrap.parentNode;
+        if (tile && tile.offsetWidth < 240) {
+          renderPopup(post, postIndex);
+          return;
+        }
+        setOpen(true);
+      };
+      closeBtn.onclick = function (event) {
+        event.stopPropagation();
+        setOpen(false);
+        badge.focus();
+      };
+      panel.onclick = function (event) {
+        event.stopPropagation();
+      };
+
+      wrap.appendChild(badge);
+      wrap.appendChild(panel);
+      return wrap;
+    }
+
+    function createMediaEl(mediaType, url) {
+      var node;
+      if (mediaType === 'YOUTUBE') {
+        node = document.createElement('iframe');
+        node.src = url + (url.indexOf('?') === -1 ? '?' : '&') + 'autoplay=1';
+        node.setAttribute('frameborder', '0');
+        node.setAttribute(
+          'allow',
+          'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'
+        );
+        node.setAttribute('allowfullscreen', '');
+      } else if (mediaType === 'VIDEO') {
+        node = document.createElement('video');
+        node.src = url;
+        node.controls = true;
+        node.autoplay = true;
+        node.playsInline = true;
+      } else {
+        node = document.createElement('img');
+        node.src = url;
+        node.alt = '';
+      }
+      return node;
+    }
+
+    function renderPopup(post, postIndex) {
+      var previousOverflow = document.body.style.overflow;
+      var previousFocus = document.activeElement;
+      document.body.style.overflow = 'hidden';
+
+      var overlay = el('div', 'instafeed-popup-overlay');
+      var modal = el('div', 'instafeed-modal');
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-label', ti.shopTheLook);
+
+      function close(restoreFocus) {
+        document.removeEventListener('keydown', onKeydown);
+        document.body.style.overflow = previousOverflow;
+        overlay.remove();
+        if (restoreFocus && previousFocus && previousFocus.focus) previousFocus.focus();
+      }
+
+      var canNavigatePosts = typeof postIndex === 'number' && allPosts.length > 1;
+      function goToPost(newIndex) {
+        close(false);
+        renderPopup(allPosts[newIndex], newIndex);
+      }
+      function prevPost() {
+        goToPost((postIndex - 1 + allPosts.length) % allPosts.length);
+      }
+      function nextPost() {
+        goToPost((postIndex + 1) % allPosts.length);
+      }
+
+      function onKeydown(event) {
+        if (event.key === 'Escape') close(true);
+        else if (canNavigatePosts && event.key === 'ArrowLeft') prevPost();
+        else if (canNavigatePosts && event.key === 'ArrowRight') nextPost();
+      }
+      document.addEventListener('keydown', onKeydown);
+
+      if (canNavigatePosts) {
+        var prevPostBtn = iconButton('instafeed-popup-post-nav instafeed-popup-post-nav-prev', ICONS.prev, ti.previous);
+        prevPostBtn.onclick = prevPost;
+        overlay.appendChild(prevPostBtn);
+        var nextPostBtn = iconButton('instafeed-popup-post-nav instafeed-popup-post-nav-next', ICONS.next, ti.next);
+        nextPostBtn.onclick = nextPost;
+        overlay.appendChild(nextPostBtn);
+      }
+
+      // Media column (with carousel support)
+      var mediaCol = el('div', 'instafeed-modal-media');
+      var slides = post.carouselChildren && post.carouselChildren.length
+        ? post.carouselChildren
+        : [{ media_type: post.mediaType, media_url: post.mediaUrl }];
+      var slideIndex = 0;
+      var stage = el('div');
+      stage.style.cssText = 'width:100%;height:100%;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden;';
+      mediaCol.appendChild(stage);
+      var dots = [];
+
+      function showSlide(index) {
+        slideIndex = index;
+        stage.innerHTML = '';
+        var slide = slides[index];
+        stage.appendChild(createMediaEl(slide.media_type, slide.media_url));
+        dots.forEach(function (dot, i) {
+          dot.classList.toggle('is-active', i === index);
+        });
+      }
+
+      if (slides.length > 1) {
+        var prevSlide = iconButton('instafeed-slide-btn instafeed-slide-prev', ICONS.prev, ti.previous);
+        prevSlide.onclick = function () {
+          showSlide((slideIndex - 1 + slides.length) % slides.length);
+        };
+        var nextSlide = iconButton('instafeed-slide-btn instafeed-slide-next', ICONS.next, ti.next);
+        nextSlide.onclick = function () {
+          showSlide((slideIndex + 1) % slides.length);
+        };
+        var dotsWrap = el('div', 'instafeed-dots');
+        slides.forEach(function () {
+          var dot = el('span', 'instafeed-dot');
+          dots.push(dot);
+          dotsWrap.appendChild(dot);
+        });
+        mediaCol.appendChild(prevSlide);
+        mediaCol.appendChild(nextSlide);
+        mediaCol.appendChild(dotsWrap);
+      }
+      showSlide(0);
+
+      // Side column: header, caption, shop the look
+      var side = el('div', 'instafeed-modal-side');
+      var header = el('div', 'instafeed-modal-header');
+      var isInstagramPost = String(post.id || '').indexOf('custom-') !== 0;
+      if (isInstagramPost) {
+        var avatar = el('span', 'instafeed-ig-avatar');
+        avatar.innerHTML = ICONS.instagram;
+        header.appendChild(avatar);
+        header.appendChild(el('span', 'instafeed-modal-header-title', 'Instagram'));
+      } else {
+        header.appendChild(el('span', 'instafeed-modal-header-title', ''));
+      }
+      if (post.permalink) {
+        var original = el('a', null, isInstagramPost ? ti.viewOnInstagram : ti.viewOriginal);
+        original.href = post.permalink;
+        original.target = '_blank';
+        original.rel = 'noopener noreferrer';
+        header.appendChild(original);
+      }
+      side.appendChild(header);
+
+      var body = el('div', 'instafeed-modal-body');
+      if (isShoppable(post)) {
+        var heading = el('div', 'instafeed-shop-heading');
+        heading.appendChild(el('span', null, ti.shopTheLook));
+        heading.appendChild(el('span', 'instafeed-count', String(shoppableCount(post))));
+        body.appendChild(heading);
+        body.appendChild(buildShopList(post));
+      }
+      if (post.caption) {
+        var captionWrap = el('div');
+        if (isShoppable(post)) captionWrap.style.marginTop = '20px';
+        var caption = el('p', 'instafeed-modal-caption', post.caption);
+        captionWrap.appendChild(caption);
+        if (post.caption.length > 220) {
+          caption.classList.add('is-clamped');
+          var toggle = el('button', 'instafeed-link-btn', ti.more);
+          toggle.type = 'button';
+          toggle.onclick = function () {
+            var clamped = caption.classList.toggle('is-clamped');
+            toggle.textContent = clamped ? ti.more : ti.less;
+          };
+          captionWrap.appendChild(toggle);
+        }
+        body.appendChild(captionWrap);
+      }
+      side.appendChild(body);
+
+      var closeBtn = iconButton('instafeed-modal-close', ICONS.close, ti.close);
+      closeBtn.onclick = function () {
+        close(true);
+      };
+
+      modal.appendChild(mediaCol);
+      modal.appendChild(side);
+      modal.appendChild(closeBtn);
+      overlay.appendChild(modal);
+      overlay.addEventListener('click', function (event) {
+        if (event.target === overlay) close(true);
+      });
+
+      document.body.appendChild(overlay);
+      closeBtn.focus({ preventScroll: true });
+    }
+
+    // ---------- Profile header / card ----------
+    function formatCount(value) {
+      if (value === null || value === undefined) return '';
+      try {
+        return new Intl.NumberFormat(document.documentElement.lang || undefined, {
+          notation: value >= 10000 ? 'compact' : 'standard',
+        }).format(value);
+      } catch (e) {
+        return String(value);
+      }
+    }
+
+    function buildAvatar(profile) {
+      if (profile && profile.profilePictureUrl) {
+        var img = el('img', 'instafeed-profile-avatar');
+        img.src = profile.profilePictureUrl;
+        img.alt = profile.username || '';
+        img.loading = 'lazy';
+        return img;
+      }
+      var empty = el('span', 'instafeed-profile-avatar instafeed-profile-avatar--empty');
+      empty.innerHTML = ICONS.instagram;
+      return empty;
+    }
+
+    function profileLink(profile, className, text) {
+      var link = el('a', className, text);
+      link.href = profile.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      return link;
+    }
+
+    // Row above the posts: photo, @username + Follow, followers + posts.
+    function buildProfileHeader(profile, feed) {
+      if (!profile || !profile.username) return null;
+      feed = feed || {};
+      var on = function (key) { return feed[key] !== false; };
+      // Fixed grid cells so hiding one part doesn't shuffle the others.
+      var place = function (node, column, row) {
+        node.style.gridColumn = column;
+        node.style.gridRow = row;
+        return node;
+      };
+      var row = el('div', 'instafeed-profile');
+      if (on('profileAvatar')) row.appendChild(buildAvatar(profile));
+      var body = el('div', 'instafeed-profile-body');
+      if (on('profileName')) {
+        body.appendChild(place(profileLink(profile, 'instafeed-profile-name', profile.username), 1, 1));
+      }
+      if (on('profileFollow')) {
+        body.appendChild(place(profileLink(profile, 'instafeed-profile-follow', ti.follow), 2, 1));
+      }
+      if (on('profileFollowers') && profile.followersCount !== null && profile.followersCount !== undefined) {
+        body.appendChild(place(el('span', 'instafeed-profile-stat', formatCount(profile.followersCount) + ' ' + ti.followers), 1, 2));
+      }
+      if (on('profilePosts') && profile.mediaCount !== null && profile.mediaCount !== undefined) {
+        body.appendChild(place(el('span', 'instafeed-profile-stat', formatCount(profile.mediaCount) + ' ' + ti.postsLabel), 2, 2));
+      }
+      if (body.children.length) row.appendChild(body);
+      return row.children.length ? row : null;
+    }
+
+    // Card used by the Split profile and Scattered collage layouts.
+    function buildProfileCard(profile, feed) {
+      var card = el('div', 'instafeed-profile-card');
+      card.appendChild(buildAvatar(profile));
+      if (profile && profile.username) card.appendChild(el('strong', null, profile.username));
+      card.appendChild(el('p', 'instafeed-profile-card-title', (feed.showTitle !== false && feed.title) || ti.followUs));
+      if (profile && profile.followersCount !== null && profile.followersCount !== undefined) {
+        card.appendChild(el('span', 'instafeed-profile-stat', formatCount(profile.followersCount) + ' ' + ti.followers));
+      }
+      if (profile && profile.mediaCount !== null && profile.mediaCount !== undefined) {
+        card.appendChild(el('span', 'instafeed-profile-stat', formatCount(profile.mediaCount) + ' ' + ti.postsLabel));
+      }
+      if (profile && profile.url) card.appendChild(profileLink(profile, 'instafeed-follow-btn', ti.follow));
+      return card;
+    }
+
+    // Prev/next arrows for a horizontally scrolling track.
+    function addScrollArrows(wrap, track) {
+      var prevBtn = iconButton('instafeed-slide-btn instafeed-slide-prev', ICONS.prev, ti.previous);
+      var nextBtn = iconButton('instafeed-slide-btn instafeed-slide-next', ICONS.next, ti.next);
+      function sync() {
+        prevBtn.hidden = track.scrollLeft <= 2;
+        nextBtn.hidden = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+      }
+      prevBtn.addEventListener('click', function () {
+        track.scrollBy({ left: -track.clientWidth, behavior: 'smooth' });
+      });
+      nextBtn.addEventListener('click', function () {
+        track.scrollBy({ left: track.clientWidth, behavior: 'smooth' });
+      });
+      track.addEventListener('scroll', sync, { passive: true });
+      window.addEventListener('resize', sync);
+      wrap.appendChild(prevBtn);
+      wrap.appendChild(nextBtn);
+      sync();
+      // Images can change the scroll width once they load.
+      setTimeout(sync, 400);
+    }
+
+    // Page dots for a horizontally scrolling track (one dot per screenful).
+    function addScrollDots(parent, track) {
+      var dots = el('div', 'instafeed-page-dots');
+      parent.appendChild(dots);
+      function pages() {
+        return Math.max(1, Math.round(track.scrollWidth / Math.max(1, track.clientWidth)));
+      }
+      function build() {
+        var count = Math.min(pages(), 10);
+        dots.innerHTML = '';
+        dots.hidden = count < 2;
+        for (var i = 0; i < count; i++) {
+          (function (page) {
+            var dot = el('button');
+            dot.type = 'button';
+            dot.setAttribute('aria-label', String(page + 1));
+            dot.addEventListener('click', function () {
+              track.scrollTo({ left: page * track.clientWidth, behavior: 'smooth' });
+            });
+            dots.appendChild(dot);
+          })(i);
+        }
+        sync();
+      }
+      function sync() {
+        var max = Math.max(1, track.scrollWidth - track.clientWidth);
+        var count = dots.children.length;
+        var current = Math.round((track.scrollLeft / max) * (count - 1));
+        Array.prototype.forEach.call(dots.children, function (dot, index) {
+          dot.setAttribute('aria-current', index === current ? 'true' : 'false');
+        });
+      }
+      track.addEventListener('scroll', sync, { passive: true });
+      window.addEventListener('resize', build);
+      build();
+      setTimeout(build, 400);
+    }
+
+    // Material carousel: a hero post and the next two, moved by arrows/swipe.
+    function setupCarousel(wrap, track, feed, isMobile) {
+      var items = Array.prototype.slice.call(track.children);
+      var count = items.length;
+      if (!count) return;
+      var hero = 0;
+      var parts = String(feed.aspectRatio || '3:4').split(':');
+      var w = Number(parts[0]) || 3;
+      var h = Number(parts[1]) || 4;
+      // Track height = the hero post's height at the feed's ratio.
+      track.style.aspectRatio = String((w / h) / (isMobile ? 0.7 : 0.5));
+
+      function render() {
+        items.forEach(function (item, index) {
+          item.classList.toggle('is-hero', index === hero);
+          item.classList.toggle('is-next', index > hero && index <= hero + 2);
+          item.setAttribute('aria-hidden', index >= hero && index <= hero + 2 ? 'false' : 'true');
+        });
+        if (prevBtn) {
+          prevBtn.hidden = hero === 0;
+          nextBtn.hidden = hero >= count - 1;
+        }
+      }
+      function go(index) {
+        hero = Math.max(0, Math.min(count - 1, index));
+        render();
+      }
+
+      var prevBtn = null;
+      var nextBtn = null;
+      if (count > 1) {
+        prevBtn = iconButton('instafeed-slide-btn instafeed-slide-prev', ICONS.prev, ti.previous);
+        nextBtn = iconButton('instafeed-slide-btn instafeed-slide-next', ICONS.next, ti.next);
+        prevBtn.onclick = function () { go(hero - 1); };
+        nextBtn.onclick = function () { go(hero + 1); };
+        wrap.appendChild(prevBtn);
+        wrap.appendChild(nextBtn);
+      }
+
+      // Clicking a narrow post makes it the hero instead of opening it.
+      var swiped = false;
+      track.addEventListener('click', function (event) {
+        var item = event.target.closest('.instafeed-item');
+        if (swiped || (item && !item.classList.contains('is-hero'))) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!swiped && item) go(items.indexOf(item));
+          swiped = false;
+        }
+      }, true);
+      var startX = null;
+      track.addEventListener('pointerdown', function (event) { startX = event.clientX; swiped = false; });
+      track.addEventListener('pointerup', function (event) {
+        if (startX === null) return;
+        var dx = event.clientX - startX;
+        startX = null;
+        if (Math.abs(dx) > 40) {
+          swiped = true;
+          go(hero + (dx < 0 ? 1 : -1));
+        }
+      });
+      render();
+    }
+
+    var FONT_WEIGHTS = { normal: 400, medium: 500, semibold: 600, bold: 700 };
+
+    // Profile row, title and subtitle above the posts, styled from the feed editor.
+    function buildHeading(feed, profile) {
+      var box = el('div', 'instafeed-heading');
+      box.style.textAlign = feed.titleAlign || 'center';
+      if (feed.showProfile) {
+        var row = buildProfileHeader(profile, feed);
+        if (row) box.appendChild(row);
+      }
+      // "Show title" is on by default; with no text entered the feed shows
+      // the translated default heading.
+      if (feed.showTitle !== false) {
+        var title = el('h3', 'instafeed-title', feed.title || ti.followUs);
+        if (feed.titleSize) title.style.fontSize = feed.titleSize + 'px';
+        if (feed.titleWeight) title.style.fontWeight = FONT_WEIGHTS[feed.titleWeight] || 700;
+        if (feed.titleColor) title.style.color = feed.titleColor;
+        box.appendChild(title);
+      }
+      if (feed.showSubtitle && feed.subtitle) {
+        var subtitle = el('p', 'instafeed-subtitle', feed.subtitle);
+        if (feed.subtitleSize) subtitle.style.fontSize = feed.subtitleSize + 'px';
+        if (feed.subtitleColor) {
+          subtitle.style.color = feed.subtitleColor;
+          subtitle.style.opacity = '1';
+        }
+        box.appendChild(subtitle);
+      }
+      return box.children.length ? box : null;
+    }
+
+    function buildCounts(post) {
+      var hasLikes = typeof post.likeCount === 'number';
+      var hasComments = typeof post.commentsCount === 'number';
+      if (!hasLikes && !hasComments) return null;
+      var counts = el('span', 'instafeed-counts');
+      if (hasLikes) {
+        var likes = el('span');
+        likes.innerHTML = ICONS.heart;
+        likes.appendChild(document.createTextNode(formatCount(post.likeCount)));
+        counts.appendChild(likes);
+      }
+      if (hasComments) {
+        var comments = el('span');
+        comments.innerHTML = ICONS.comment;
+        comments.appendChild(document.createTextNode(formatCount(post.commentsCount)));
+        counts.appendChild(comments);
+      }
+      return counts;
+    }
+
+    // "Video autoplay: when posts appear" plays muted videos while on screen.
+    function autoplayWhenVisible(video) {
+      video.muted = true;
+      video.setAttribute('muted', '');
+      var play = function () {
+        var promise = video.play();
+        if (promise && promise.catch) promise.catch(function () {});
+      };
+      if (!('IntersectionObserver' in window)) {
+        play();
+        return;
+      }
+      new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) play();
+          else video.pause();
+        });
+      }, { threshold: 0.25 }).observe(video);
+    }
+
+    // The merchant's custom CSS, nested under this feed's root so it only
+    // styles this feed.
+    function applyCustomCss(css) {
+      var styleId = root.id + '-custom-css';
+      var existing = document.getElementById(styleId);
+      if (!css || !String(css).trim()) {
+        if (existing) existing.parentNode.removeChild(existing);
+        return;
+      }
+      var style = existing || document.createElement('style');
+      style.id = styleId;
+      var selector = '#' + (window.CSS && CSS.escape ? CSS.escape(root.id) : root.id);
+      style.textContent = selector + ' {\n' + css + '\n}';
+      if (!existing) document.head.appendChild(style);
+    }
+
+    // "none", "visible" or "hover" (the original behaviour, and the default).
+    function videoMode(feed) {
+      if (feed.videoPlay === 'none' || feed.videoPlay === 'visible') return feed.videoPlay;
+      return 'hover';
+    }
+
+    var CAPTION_LAYOUTS = ['grid', 'slider', 'masonry', 'stories', 'stacked', 'shop_grid', 'shop_slider'];
+
+    function buildPostElement(post, feed, postIndex) {
+      var wrapper = document.createElement('div');
+      wrapper.className = 'instafeed-item';
+      if (post.mediaType === 'VIDEO' || post.mediaType === 'YOUTUBE') {
+        wrapper.classList.add('instafeed-item--video');
+      }
+
+      var media;
+      var isVideo = post.mediaType === 'VIDEO';
+      var isYouTube = post.mediaType === 'YOUTUBE';
+      if (isVideo) {
+        media = document.createElement('video');
+        media.src = post.mediaUrl;
+        media.muted = true;
+        media.loop = true;
+        media.playsInline = true;
+        media.preload = 'auto';
+        if (videoMode(feed) === 'visible') autoplayWhenVisible(media);
+      } else {
+        media = document.createElement('img');
+        media.src = post.thumbnailUrl || post.mediaUrl;
+        media.loading = 'lazy';
+        media.alt = post.caption || '';
+      }
+
+      if (feed.onPostClick === 'redirect') {
+        var link = document.createElement('a');
+        link.href = post.permalink;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.appendChild(media);
+        wrapper.appendChild(link);
+      } else {
+        media.addEventListener('click', function () {
+          renderPopup(post, postIndex);
+        });
+        wrapper.appendChild(media);
+
+        if (isVideo || isYouTube) {
+          var playBtn = document.createElement('button');
+          playBtn.className = 'instafeed-play-btn';
+          playBtn.setAttribute('aria-label', 'Play video');
+          playBtn.innerHTML =
+            '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+          playBtn.onclick = function (event) {
+            event.stopPropagation();
+            renderPopup(post, postIndex);
+          };
+          wrapper.appendChild(playBtn);
+        }
+
+        if (isVideo && videoMode(feed) === 'hover') {
+          wrapper.addEventListener('mouseenter', function () {
+            media.currentTime = 0;
+            var playPromise = media.play();
+            if (playPromise && playPromise.catch) {
+              playPromise.catch(function () {});
+            }
+          });
+          wrapper.addEventListener('mouseleave', function () {
+            media.pause();
+          });
+        }
+      }
+
+      if (feed.layout === 'list' && post.caption) {
+        var caption = document.createElement('p');
+        caption.className = 'instafeed-list-caption';
+        caption.textContent = post.caption;
+        wrapper.appendChild(caption);
+      }
+
+      if (feed.showCounts) {
+        var counts = buildCounts(post);
+        if (counts) wrapper.appendChild(counts);
+      }
+
+      if (post.caption && feed.showCaption && CAPTION_LAYOUTS.indexOf(feed.layout) !== -1) {
+        wrapper.classList.add('instafeed-item--captioned');
+        wrapper.appendChild(el('p', 'instafeed-caption', post.caption));
+      } else if (post.caption && feed.overlayContent && feed.layout !== 'list') {
+        wrapper.appendChild(el('p', 'instafeed-hover-caption', post.caption));
+      }
+
+      if (isShoppable(post)) {
+        wrapper.appendChild(buildProductBadge(post, postIndex));
+      }
+
+      return wrapper;
+    }
+
+    // Blocks without a Feed ID (including every block added before multiple
+    // feeds existed) get the shop's default feed.
+    var feedId = (root.getAttribute('data-feed-id') || '').trim();
+    var postsUrl = '/apps/instafeed/posts' + (feedId ? '?feed=' + encodeURIComponent(feedId) : '');
+
+    fetch(postsUrl)
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data.paused) {
+          root.innerHTML = '';
+          root.style.display = 'none';
+          return;
+        }
+        var posts = data.posts || [];
+        var feed = data.feed || {};
+        if (forcedLayout) feed.layout = forcedLayout;
+        var isFloating = feed.layout === 'floating';
+        // Floating feeds render only the bubble: no bordered box or title.
+        root.classList.toggle('instafeed-is-floating', isFloating);
+        allPosts = posts;
+        ti = STOREFRONT_I18N[data.locale] || STOREFRONT_I18N.en;
+
+        root.innerHTML = '';
+        // Feed editor spacing; older feeds fall back to the named presets.
+        var gapPx = typeof feed.postGap === 'number' ? feed.postGap : (spacingMap[feed.postSpacing] ?? 8);
+        root.style.setProperty('--instafeed-gap', gapPx + 'px');
+        root.style.setProperty('--instafeed-pt', (typeof feed.paddingTop === 'number' ? feed.paddingTop : 28) + 'px');
+        root.style.setProperty('--instafeed-pb', (typeof feed.paddingBottom === 'number' ? feed.paddingBottom : 28) + 'px');
+        root.style.setProperty('--instafeed-heading-gap', (typeof feed.headingGap === 'number' ? feed.headingGap : 12) + 'px');
+        var background = isFloating ? 'frame' : (feed.background || 'frame');
+        root.classList.toggle('instafeed-bg-transparent', background === 'transparent');
+        root.classList.toggle('instafeed-bg-color', background === 'color');
+        if (background === 'color') root.style.setProperty('--instafeed-bg', feed.bgColor || '#ffffff');
+        applyCustomCss(feed.customCss);
+        // Hover overlay: Instagram logo and/or caption (Advanced > Media overlay).
+        root.classList.toggle('instafeed-overlay-nologo', feed.overlayLogo === false);
+        root.classList.toggle('instafeed-overlay-off', feed.overlayLogo === false && !feed.overlayContent);
+        root.style.setProperty('--instafeed-size', (sizeMap[feed.postSize] || 140) + 'px');
+        root.style.setProperty('--instafeed-fit', feed.postFit === 'contain' ? 'contain' : 'cover');
+        root.style.setProperty('--instafeed-cols-desktop', feed.colsDesktop || 4);
+        root.style.setProperty('--instafeed-cols-mobile', feed.colsMobile || 2);
+
+        var isCircle = feed.postShape === 'circle';
+        root.classList.toggle('instafeed-shape-circle', isCircle);
+        root.style.setProperty('--instafeed-aspect-ratio', isCircle ? '1 / 1' : aspectRatioCss(feed.aspectRatio));
+        root.style.setProperty('--instafeed-aspect-tall', tallAspectRatioCss(isCircle ? '1:1' : feed.aspectRatio));
+        root.style.setProperty('--instafeed-radius', isCircle ? '9999px' : (feed.cornerRadius || 0) + 'px');
+
+        if (posts.length === 0) {
+          if (isFloating) {
+            root.style.display = 'none';
+            return;
+          }
+          root.innerHTML = '<p>' + ti.noPosts + '</p>';
+          return;
+        }
+
+        // Split profile and Scattered collage show the profile inside the
+        // layout itself, so they skip the header row and title.
+        var hasProfileCard = feed.layout === 'split' || feed.layout === 'scattered';
+        if (!isFloating && !hasProfileCard) {
+          var headingBox = buildHeading(feed, data.profile);
+          if (headingBox) root.appendChild(headingBox);
+        }
+
+        if (feed.layout === 'floating') {
+          var floating = document.createElement('button');
+          floating.type = 'button';
+          floating.className = 'instafeed-floating' +
+            (root.getAttribute('data-position') === 'left' ? ' instafeed-floating-left' : '');
+          floating.setAttribute('aria-label', ti.shopTheLook);
+          var thumb = document.createElement('img');
+          thumb.src = posts[0].thumbnailUrl || posts[0].mediaUrl;
+          thumb.alt = '';
+          floating.appendChild(thumb);
+          var igBadge = document.createElement('span');
+          igBadge.className = 'instafeed-floating-badge';
+          igBadge.innerHTML = ICONS.instagram;
+          floating.appendChild(igBadge);
+          floating.addEventListener('click', function () {
+            renderPopup(posts[0], 0);
+          });
+          root.appendChild(floating);
+          return;
+        }
+
+        var layoutClassMap = {
+          slider: 'instafeed-slider',
+          list: 'instafeed-list',
+          grid: 'instafeed-grid',
+          masonry: 'instafeed-masonry',
+          highlight: 'instafeed-highlight',
+          collage: 'instafeed-collage',
+          coverflow: 'instafeed-coverflow-track',
+          stories: 'instafeed-grid instafeed-stories-grid',
+          carousel: 'instafeed-carousel',
+          stacked: 'instafeed-stacked',
+          split: 'instafeed-split-track',
+          scattered: 'instafeed-scattered',
+          shop_grid: 'instafeed-shop-grid',
+          shop_slider: 'instafeed-hscroll instafeed-shop-slider',
+        };
+        var layout = layoutClassMap[feed.layout] ? feed.layout : 'grid';
+        var container = document.createElement('div');
+        container.className = layoutClassMap[layout];
+
+        // Phones use the feed's mobile columns/rows, like the builder preview.
+        var isMobile = window.matchMedia('(max-width: 749px)').matches;
+        var rows = (isMobile ? feed.rowsMobile : feed.rowsDesktop) || 2;
+        var cols = (isMobile ? feed.colsMobile : feed.colsDesktop) || (isMobile ? 2 : 4);
+        var maxPostsByLayout = {
+          grid: rows * cols,
+          masonry: rows * cols,
+          // The featured post takes four cells.
+          // Phones: the featured post plus a cols x rows grid. Desktop: every
+          // post, scrolling sideways (capped by the feed's "Number of posts").
+          highlight: isMobile ? 1 + rows * cols : posts.length,
+          // Each 2-row band holds 1.5 posts per column (two of every four are tall).
+          // Collage pages through every post (9 per page).
+          collage: posts.length,
+          stories: rows * cols,
+          shop_grid: rows * cols,
+          // Two posts per side column plus two around the profile card.
+          scattered: 6,
+        };
+        var maxPosts = maxPostsByLayout[layout] || posts.length;
+
+        // Shoppable layouts lead with the posts that have tagged products.
+        var ordered = posts;
+        if (layout === 'shop_grid' || layout === 'shop_slider') {
+          ordered = posts.filter(isShoppable).concat(posts.filter(function (post) { return !isShoppable(post); }));
+        }
+
+        if (layout === 'scattered') {
+          var columns = [
+            el('div', 'instafeed-scattered-col instafeed-scattered-col--side'),
+            el('div', 'instafeed-scattered-col instafeed-scattered-col--mid'),
+            el('div', 'instafeed-scattered-col instafeed-scattered-col--side'),
+          ];
+          // Post order: left column, around the card, right column.
+          var slots = [0, 0, 1, 1, 2, 2];
+          ordered.slice(0, maxPosts).forEach(function (post, index) {
+            var item = buildPostElement(post, feed, index);
+            if (slots[index] === 1 && columns[1].children.length === 1) {
+              columns[1].appendChild(buildProfileCard(data.profile, feed));
+            }
+            columns[slots[index]].appendChild(item);
+          });
+          if (columns[1].children.length < 2) {
+            columns[1].insertBefore(buildProfileCard(data.profile, feed), columns[1].children[1] || null);
+          }
+          columns.forEach(function (column) { container.appendChild(column); });
+        } else {
+          ordered.slice(0, maxPosts).forEach(function (post, index) {
+            var postIndex = allPosts.indexOf(post);
+            var item = buildPostElement(post, feed, postIndex);
+            if (layout === 'shop_grid' || layout === 'shop_slider') {
+              var shopItem = el('div', 'instafeed-shop-item');
+              shopItem.appendChild(item);
+              var product = (post.products || [])[0];
+              var collection = (post.collections || [])[0];
+              if (product) shopItem.appendChild(buildProductCard(product));
+              else if (collection) shopItem.appendChild(buildCollectionCard(collection));
+              var extra = shoppableCount(post) - 1;
+              if (extra > 0) {
+                var more = el('button', 'instafeed-shop-more', '+' + extra + ' ' + ti.more);
+                more.type = 'button';
+                more.style.background = 'none';
+                more.style.border = 'none';
+                more.style.cursor = 'pointer';
+                more.onclick = function () { renderPopup(post, postIndex); };
+                shopItem.appendChild(more);
+              }
+              item = shopItem;
+            }
+            container.appendChild(item);
+          });
+        }
+
+        if (layout === 'stories') {
+          var bar = el('div', 'instafeed-stories-bar');
+          posts.slice(0, 12).forEach(function (post, index) {
+            var story = el('button', 'instafeed-story');
+            story.type = 'button';
+            story.setAttribute('aria-label', post.caption ? post.caption.slice(0, 80) : ti.view);
+            if (post.mediaType === 'VIDEO' && !post.thumbnailUrl) {
+              var storyVideo = el('video');
+              storyVideo.src = post.mediaUrl;
+              storyVideo.muted = true;
+              storyVideo.preload = 'metadata';
+              story.appendChild(storyVideo);
+            } else {
+              var storyImg = el('img');
+              storyImg.src = post.thumbnailUrl || post.mediaUrl;
+              storyImg.alt = '';
+              storyImg.loading = 'lazy';
+              story.appendChild(storyImg);
+            }
+            story.onclick = function () { renderPopup(post, index); };
+            bar.appendChild(story);
+          });
+          root.appendChild(bar);
+        }
+
+        if (layout === 'slider') {
+          // Never show more slots than there are posts, so few posts fill the row.
+          var shownCount = Math.min(maxPosts, posts.length);
+          container.style.setProperty('--instafeed-slider-cols', Math.max(1, Math.min(cols, shownCount)));
+          var sliderWrap = document.createElement('div');
+          sliderWrap.className = 'instafeed-slider-wrap';
+          sliderWrap.appendChild(container);
+          root.appendChild(sliderWrap);
+          if (shownCount > cols) {
+            var prevBtn = iconButton('instafeed-slide-btn instafeed-slide-prev', ICONS.prev, ti.previous);
+            var nextBtn = iconButton('instafeed-slide-btn instafeed-slide-next', ICONS.next, ti.next);
+            var step = function (dir) {
+              container.scrollBy({ left: dir * container.clientWidth, behavior: 'smooth' });
+            };
+            var syncArrows = function () {
+              prevBtn.hidden = container.scrollLeft <= 2;
+              nextBtn.hidden = container.scrollLeft + container.clientWidth >= container.scrollWidth - 2;
+            };
+            prevBtn.addEventListener('click', function () { step(-1); });
+            nextBtn.addEventListener('click', function () { step(1); });
+            container.addEventListener('scroll', syncArrows, { passive: true });
+            window.addEventListener('resize', syncArrows);
+            sliderWrap.appendChild(prevBtn);
+            sliderWrap.appendChild(nextBtn);
+            // Page dots under the slider.
+            var pageCount = Math.min(Math.ceil(shownCount / Math.max(1, Math.min(cols, shownCount))), 10);
+            var dots = el('div', 'instafeed-page-dots');
+            for (var d = 0; d < pageCount; d++) {
+              (function (page) {
+                var dot = el('button');
+                dot.type = 'button';
+                dot.setAttribute('aria-label', String(page + 1));
+                dot.addEventListener('click', function () {
+                  container.scrollTo({ left: page * container.clientWidth, behavior: 'smooth' });
+                });
+                dots.appendChild(dot);
+              })(d);
+            }
+            root.appendChild(dots);
+            var syncDots = function () {
+              var max = Math.max(1, container.scrollWidth - container.clientWidth);
+              var current = Math.round((container.scrollLeft / max) * (pageCount - 1));
+              Array.prototype.forEach.call(dots.children, function (dot, index) {
+                dot.setAttribute('aria-current', index === current ? 'true' : 'false');
+              });
+            };
+            container.addEventListener('scroll', syncDots, { passive: true });
+            syncDots();
+            syncArrows();
+          }
+        } else if (layout === 'coverflow') {
+          var wrap = document.createElement('div');
+          wrap.className = 'instafeed-coverflow';
+          wrap.appendChild(container);
+          root.appendChild(wrap);
+          setupCoverflow(wrap, container);
+        } else if (layout === 'carousel') {
+          var carouselWrap = el('div', 'instafeed-track-wrap');
+          carouselWrap.appendChild(container);
+          root.appendChild(carouselWrap);
+          setupCarousel(carouselWrap, container, feed, isMobile);
+        } else if (layout === 'split') {
+          var split = el('div', 'instafeed-split');
+          split.appendChild(buildProfileCard(data.profile, feed));
+          var splitWrap = el('div', 'instafeed-track-wrap');
+          var perRow = Math.ceil(Math.min(maxPosts, posts.length) / 2);
+          container.style.setProperty('--instafeed-split-cols', Math.max(1, Math.min(isMobile ? 2 : Math.max(1, cols - 1), perRow)));
+          splitWrap.appendChild(container);
+          split.appendChild(splitWrap);
+          root.appendChild(split);
+          addScrollArrows(splitWrap, container);
+        } else if (layout === 'shop_slider') {
+          var shownShop = Math.min(maxPosts, posts.length);
+          container.style.setProperty('--instafeed-slider-cols', Math.max(1, Math.min(cols, shownShop)));
+          var shopWrap = el('div', 'instafeed-track-wrap');
+          shopWrap.appendChild(container);
+          root.appendChild(shopWrap);
+          addScrollArrows(shopWrap, container);
+        } else if (layout === 'collage') {
+          var clWrap = el('div', 'instafeed-collage-wrap');
+          clWrap.appendChild(container);
+          root.appendChild(clWrap);
+          var clItems = Array.prototype.slice.call(container.children);
+          container.innerHTML = '';
+          var CL_PER_PAGE = 9;
+          for (var clStart = 0; clStart < clItems.length; clStart += CL_PER_PAGE) {
+            var pageItems = clItems.slice(clStart, clStart + CL_PER_PAGE);
+            var smallCount = pageItems.length - 1;
+            // One small column per side for up to 4 small posts, else two.
+            var sides = smallCount > 4 ? 2 : 1;
+            var clCols = sides * 2 + 2;
+            var clPage = el('div', 'instafeed-collage-page');
+            clPage.style.setProperty('--cl-cols', clCols);
+            pageItems[0].style.gridColumn = (sides + 1) + ' / span 2';
+            pageItems[0].style.gridRow = '1 / span 2';
+            clPage.appendChild(pageItems[0]);
+            // Nearest the big post first, alternating left and right, top row first.
+            var slots = [
+              [sides, 1], [sides + 3, 1], [sides, 2], [sides + 3, 2],
+              [sides - 1, 1], [sides + 4, 1], [sides - 1, 2], [sides + 4, 2],
+            ];
+            pageItems.slice(1).forEach(function (item, i) {
+              item.style.gridColumn = String(slots[i][0]);
+              item.style.gridRow = String(slots[i][1]);
+              clPage.appendChild(item);
+            });
+            var clSlide = el('div', 'instafeed-collage-slide');
+            clSlide.appendChild(clPage);
+            container.appendChild(clSlide);
+          }
+          if (clItems.length > CL_PER_PAGE) {
+            addScrollArrows(clWrap, container);
+            addScrollDots(clWrap, container);
+          }
+        } else if (layout === 'masonry') {
+          // Never more columns than posts, so a few posts fill the width.
+          var masonryCount = Math.max(1, Math.min(maxPosts, posts.length));
+          container.style.columnCount = String(Math.min(isMobile ? feed.colsMobile || 2 : feed.colsDesktop || 4, masonryCount));
+          root.appendChild(container);
+        } else if (layout === 'highlight') {
+          var hlWrap = el('div', 'instafeed-highlight-wrap');
+          hlWrap.appendChild(container);
+          root.appendChild(hlWrap);
+          if (!isMobile) {
+            // Columns = featured post (2 units) + (columns - 1) small columns.
+            // Each page: featured post + two rows of small posts.
+            var smallCols = Math.max(1, (feed.colsDesktop || 4) - 1);
+            var perPage = 1 + smallCols * 2;
+            var items = Array.prototype.slice.call(container.children);
+            container.innerHTML = '';
+            container.style.setProperty('--instafeed-hl-cols', smallCols + 2);
+            for (var start = 0; start < items.length; start += perPage) {
+              var page = el('div', 'instafeed-hl-page');
+              items.slice(start, start + perPage).forEach(function (item) { page.appendChild(item); });
+              container.appendChild(page);
+            }
+            if (items.length > perPage) {
+              addScrollArrows(hlWrap, container);
+              addScrollDots(hlWrap, container);
+            }
+          }
+        } else if (layout === 'stacked') {
+          root.appendChild(container);
+          // Show `rows` rows; the rest scroll inside the box.
+          var fitStacked = function () {
+            var first = container.firstElementChild;
+            if (!first) return;
+            var gapPx = parseFloat(getComputedStyle(container).rowGap) || 0;
+            container.style.maxHeight = (first.offsetHeight * rows + gapPx * (rows - 1) + 2) + 'px';
+          };
+          fitStacked();
+          window.addEventListener('resize', fitStacked);
+        } else {
+          if (layout === 'grid' || layout === 'shop_grid') {
+            // Never more columns than posts, so a few posts fill the row
+            // instead of leaving empty cells; keep each post a sensible size.
+            var gridCount = Math.max(1, Math.min(maxPosts, ordered.length));
+            var colsD = Math.max(1, Math.min(feed.colsDesktop || 4, gridCount));
+            var colsM = Math.max(1, Math.min(feed.colsMobile || 2, gridCount));
+            container.style.setProperty('--instafeed-grid-cols-desktop', colsD);
+            container.style.setProperty('--instafeed-grid-cols-mobile', colsM);
+            if (gridCount < (isMobile ? feed.colsMobile || 2 : feed.colsDesktop || 4)) {
+              var activeCols = isMobile ? colsM : colsD;
+              container.style.maxWidth = 'calc(' + activeCols + ' * 340px + ' + (activeCols - 1) + ' * var(--instafeed-gap))';
+            }
+          }
+          root.appendChild(container);
+        }
+      })
+      .catch(function () {
+        root.innerHTML = '<p>' + ti.unableToLoad + '</p>';
+      });
+  })();
+</script>

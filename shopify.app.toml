@@ -2,7 +2,7 @@
 
 client_id = "cddd2785e3764c63a8064ed10b1926da"
 name = "InstaGallery"
-application_url = "https://instavo.kaswebtechsolutions.com"
+application_url = "https://moderator-beth-scotland-microphone.trycloudflare.com"
 embedded = true
 handle = "instagallery-4"
 
@@ -11,6 +11,10 @@ automatically_update_urls_on_dev = true
 
 [webhooks]
 api_version = "2026-10"
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/app/scopes_update"
+  topics = [ "app/scopes_update" ]
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/customers/data_request"
@@ -25,10 +29,6 @@ api_version = "2026-10"
   compliance_topics = [ "shop/redact" ]
 
   [[webhooks.subscriptions]]
-  uri = "/webhooks/app/scopes_update"
-  topics = [ "app/scopes_update" ]
-
-  [[webhooks.subscriptions]]
   uri = "/webhooks/app/uninstalled"
   topics = [ "app/uninstalled" ]
 
@@ -39,14 +39,18 @@ use_legacy_install_flow = false
 
 [auth]
 redirect_urls = [
-  "https://instavo.kaswebtechsolutions.com/api/auth",
-  "https://instavo.kaswebtechsolutions.com/auth/callback"
+  "https://moderator-beth-scotland-microphone.trycloudflare.com/api/auth",
+  "https://moderator-beth-scotland-microphone.trycloudflare.com/auth/callback"
 ]
 
 [app_proxy]
-url = "https://instavo.kaswebtechsolutions.com/proxy"
+url = "https://moderator-beth-scotland-microphone.trycloudflare.com/proxy"
 subpath = "instafeed"
 prefix = "apps"
+
+[network_access]
+allowed_navigation_hosts = [ ]
+allowed_sources = [ "https://moderator-beth-scotland-microphone.trycloudflare.com" ]
 
 [product.metafields.app.demo_info]
 type = "single_line_text_field"

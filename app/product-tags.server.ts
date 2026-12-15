@@ -65,6 +65,56 @@ export async function searchShopifyProducts(
   }));
 }
 
+export interface CollectionSearchResult {
+  id: string;
+  handle: string;
+  title: string;
+  imageUrl: string | null;
+  productsCount: number;
+}
+
+export async function searchShopifyCollections(
+  admin: ShopifyAdminClient,
+  query: string,
+): Promise<CollectionSearchResult[]> {
+  const response = await admin.graphql(
+    `#graphql
+    query SearchCollections($query: String) {
+      collections(first: 20, query: $query, sortKey: TITLE) {
+        nodes {
+          id
+          handle
+          title
+          image {
+            url
+          }
+          productsCount {
+            count
+          }
+        }
+      }
+    }`,
+    { variables: { query: query ? `title:*${query}*` : undefined } },
+  );
+
+  const json = await response.json();
+  const nodes: Array<{
+    id: string;
+    handle: string;
+    title: string;
+    image: { url: string } | null;
+    productsCount: { count: number } | null;
+  }> = json.data?.collections?.nodes ?? [];
+
+  return nodes.map((node) => ({
+    id: node.id,
+    handle: node.handle,
+    title: node.title,
+    imageUrl: node.image?.url ?? null,
+    productsCount: node.productsCount?.count ?? 0,
+  }));
+}
+
 export function getProductTagsForPost(shop: string, postKey: string) {
   return prisma.productTag.findMany({
     where: { shop, postKey },
@@ -95,7 +145,7 @@ export async function addProductTag(
   product: ProductSearchResult,
 ) {
   const existing = await prisma.productTag.findFirst({
-    where: { shop, postKey, productId: product.id },
+    where: { shop, postKey, kind: "product", productId: product.id },
   });
   if (existing) return existing;
 
@@ -105,6 +155,7 @@ export async function addProductTag(
     data: {
       shop,
       postKey,
+      kind: "product",
       productId: product.id,
       productHandle: product.handle,
       title: product.title,
@@ -112,6 +163,35 @@ export async function addProductTag(
       currencyCode: product.currencyCode,
       imageUrl: product.imageUrl,
       variantId: product.variantId,
+      position: count,
+    },
+  });
+}
+
+export async function addCollectionTag(
+  shop: string,
+  postKey: string,
+  collection: Pick<CollectionSearchResult, "id" | "handle" | "title" | "imageUrl">,
+) {
+  const existing = await prisma.productTag.findFirst({
+    where: { shop, postKey, kind: "collection", productId: collection.id },
+  });
+  if (existing) return existing;
+
+  const count = await prisma.productTag.count({ where: { shop, postKey } });
+
+  return prisma.productTag.create({
+    data: {
+      shop,
+      postKey,
+      kind: "collection",
+      productId: collection.id,
+      productHandle: collection.handle,
+      title: collection.title,
+      price: "",
+      currencyCode: "",
+      imageUrl: collection.imageUrl,
+      variantId: "",
       position: count,
     },
   });

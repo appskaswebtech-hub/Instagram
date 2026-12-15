@@ -4,7 +4,6 @@ import {
   Outlet,
   isRouteErrorResponse,
   useLoaderData,
-  useMatches,
   useRouteError,
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
@@ -56,23 +55,23 @@ function useAppBridgeReady() {
 
 export default function App() {
   const { apiKey } = useLoaderData<typeof loader>();
-  const matches = useMatches();
-  const billingMatch = matches.find((match) => match.pathname === "/app/billing");
-  const requiresBilling = Boolean(
-    (billingMatch?.data as { requiresBilling?: boolean } | undefined)?.requiresBilling,
-  );
   const appBridgeReady = useAppBridgeReady();
 
   return (
     <AppProvider apiKey={apiKey}>
       <s-app-nav>
-        {!requiresBilling && (
-          <>
-            <s-link href="/app/main-feed">Main feed</s-link>
-            <s-link href="/app/custom-media">Custom media</s-link>
-            <s-link href="/app/settings">Settings</s-link>
-          </>
-        )}
+        {/* rel="home" is the app-name link in the Admin sidebar and is hidden
+            from the menu items, so it gets its own link. /app is the
+            dashboard. `rel` is supported by App Bridge's s-app-nav but missing
+            from the Polaris s-link types, hence the spread. */}
+        <s-link href="/app" {...{ rel: "home" }}>
+          Home
+        </s-link>
+        {/* Shown on every plan, including Free (App Store requirement 1.2.2).
+            Feed editing lives at /app/main-feed?feed=<id> (opened from Feeds). */}
+        <s-link href="/app/feeds">Feeds</s-link>
+        <s-link href="/app/custom-media">Media library</s-link>
+        <s-link href="/app/settings">Settings</s-link>
         <s-link href="/app/billing">Billing</s-link>
         {/* ANALYTICS DISABLED FOR NOW - uncomment to re-enable
         <s-link href="/app/analytics">Analytics</s-link>

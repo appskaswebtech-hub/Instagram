@@ -1,8 +1,8 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
-import { getInstagramPosts } from "../instagram.server";
+import { getInstagramAccount, getInstagramPosts, refreshInstagramProfile } from "../instagram.server";
 import { getVisibleCustomMedia } from "../custom-media.server";
-import { getFeed } from "../feed.server";
+import { getFeedByIdOrDefault } from "../feed.server";
 import { resolveMediaUrl } from "../uploads.server";
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "../youtube";
 import { getCachedPlanHandle, getPostLimitForPlan } from "../plan-limits.server";
@@ -33,12 +33,24 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return Response.json({ posts: [], locale: "en", feed: DEFAULT_FEED });
   }
 
-  const [customMedia, instagramPosts, feed, planHandle] = await Promise.all([
+  // Theme blocks pass ?feed=<id> (their "Feed ID" setting). Blocks without
+  // one, including every block added before multi-feed support, get the
+  // shop's default feed.
+  const requestedFeedId = new URL(request.url).searchParams.get("feed");
+  const [customMedia, instagramPosts, feed, planHandle, account] = await Promise.all([
     getVisibleCustomMedia(session.shop),
     getInstagramPosts(session.shop),
-    getFeed(session.shop),
+    getFeedByIdOrDefault(session.shop, requestedFeedId),
     getCachedPlanHandle(session.shop),
+    getInstagramAccount(session.shop),
   ]);
+
+  // Keep follower/post counts fresh in the background (at most every few hours).
+  if (account) void refreshInstagramProfile(session.shop).catch(() => {});
+
+  if (feed?.status === "paused") {
+    return Response.json({ posts: [], locale: "en", feed: DEFAULT_FEED, paused: true });
+  }
   const postLimit = getPostLimitForPlan(planHandle);
 
   const posts = [
@@ -85,6 +97,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         thumbnailUrl: post.thumbnailUrl ? resolveMediaUrl(post.thumbnailUrl) : null,
         permalink: post.permalink,
         caption: post.caption,
+        likeCount: post.likeCount,
+        commentsCount: post.commentsCount,
         carouselChildren: children
           ? children.map((child) => ({
               ...child,
@@ -99,25 +113,40 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }),
   ]
     .sort((a, b) => Number(b.pinned) - Number(a.pinned))
-    .slice(0, postLimit);
+    // The plan's limit, and the feed's own "Number of posts".
+    .slice(0, Math.min(postLimit, feed?.postsLimit ?? postLimit));
 
   const canTagProducts = canUseProductTagging(planHandle);
-  const tagsByPostKey = canTagProducts
-    ? await getProductTagsForPosts(session.shop, posts.map((post) => post.id))
-    : new Map();
+  const tagsByPostKey: Awaited<ReturnType<typeof getProductTagsForPosts>> =
+    canTagProducts
+      ? await getProductTagsForPosts(session.shop, posts.map((post) => post.id))
+      : new Map();
 
-  const postsWithProducts = posts.map((post) => ({
-    ...post,
-    products: (tagsByPostKey.get(post.id) ?? []).map((tag: any) => ({
-      id: tag.productId,
-      handle: tag.productHandle,
-      title: tag.title,
-      price: tag.price,
-      currencyCode: tag.currencyCode,
-      imageUrl: tag.imageUrl,
-      variantId: tag.variantId,
-    })),
-  }));
+  const postsWithProducts = posts.map((post) => {
+    const tags = tagsByPostKey.get(post.id) ?? [];
+    return {
+      ...post,
+      products: tags
+        .filter((tag) => tag.kind !== "collection")
+        .map((tag) => ({
+          id: tag.productId,
+          handle: tag.productHandle,
+          title: tag.title,
+          price: tag.price,
+          currencyCode: tag.currencyCode,
+          imageUrl: tag.imageUrl,
+          variantId: tag.variantId,
+        })),
+      collections: tags
+        .filter((tag) => tag.kind === "collection")
+        .map((tag) => ({
+          id: tag.productId,
+          handle: tag.productHandle,
+          title: tag.title,
+          imageUrl: tag.imageUrl,
+        })),
+    };
+  });
 
   // The storefront has no merchant-admin-locale signal to auto-detect from,
   // so it only honors an explicit override (Settings page); "auto"/unset
@@ -130,11 +159,24 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return Response.json({
     posts: postsWithProducts,
     locale,
+    // Public Instagram profile for the optional header row.
+    profile: account
+      ? {
+          username: account.username,
+          profilePictureUrl: account.profilePictureUrl
+            ? resolveMediaUrl(account.profilePictureUrl)
+            : null,
+          followersCount: account.followersCount,
+          mediaCount: account.mediaCount,
+          url: `https://www.instagram.com/${encodeURIComponent(account.username)}/`,
+        }
+      : null,
     feed: feed
       ? {
           postsToShow: feed.postsToShow,
           layout: feed.layout,
           title: feed.title,
+          showProfile: feed.showProfile,
           onPostClick: feed.onPostClick,
           postSpacing: feed.postSpacing,
           aspectRatio: feed.aspectRatio,
@@ -146,6 +188,32 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           colsDesktop: feed.colsDesktop,
           rowsMobile: feed.rowsMobile,
           colsMobile: feed.colsMobile,
+          showCounts: feed.showCounts,
+          showCaption: feed.showCaption,
+          showTitle: feed.showTitle,
+          titleSize: feed.titleSize,
+          titleWeight: feed.titleWeight,
+          titleColor: feed.titleColor,
+          titleAlign: feed.titleAlign,
+          showSubtitle: feed.showSubtitle,
+          subtitle: feed.subtitle,
+          subtitleSize: feed.subtitleSize,
+          subtitleColor: feed.subtitleColor,
+          headingGap: feed.headingGap,
+          postGap: feed.postGap,
+          paddingTop: feed.paddingTop,
+          paddingBottom: feed.paddingBottom,
+          background: feed.background,
+          bgColor: feed.bgColor,
+          profileAvatar: feed.profileAvatar,
+          profileName: feed.profileName,
+          profileFollow: feed.profileFollow,
+          profileFollowers: feed.profileFollowers,
+          profilePosts: feed.profilePosts,
+          videoPlay: feed.videoPlay,
+          overlayLogo: feed.overlayLogo,
+          overlayContent: feed.overlayContent,
+          customCss: feed.customCss,
         }
       : DEFAULT_FEED,
   });

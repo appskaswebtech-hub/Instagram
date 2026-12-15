@@ -1,0 +1,83 @@
+{% comment %}
+  App embed: a floating Instagram bubble on every page (or only selected
+  pages). Merchants switch it on in Theme settings > App embeds. Clicking the
+  bubble opens the "Shop the look" popup for the feed's posts.
+{% endcomment %}
+
+{%- liquid
+  assign show = false
+  case block.settings.show_on
+    when 'home'
+      if request.page_type == 'index'
+        assign show = true
+      endif
+    when 'product'
+      if request.page_type == 'product'
+        assign show = true
+      endif
+    when 'home_product'
+      if request.page_type == 'index' or request.page_type == 'product'
+        assign show = true
+      endif
+    else
+      assign show = true
+  endcase
+-%}
+
+{%- if show -%}
+  {%- assign instafeed_root_id = 'instafeed-embed-' | append: block.id -%}
+  <div
+    id="{{ instafeed_root_id }}"
+    class="instafeed-widget instafeed-is-floating{% if block.settings.hide_on_mobile %} instafeed-hide-mobile{% endif %}"
+    data-feed-id="{{ block.settings.feed_id | strip | escape }}"
+    data-position="{{ block.settings.position }}"
+  ></div>
+  {% render 'instafeed-widget', root_id: instafeed_root_id, force_layout: 'floating' %}
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Instagram floating feed",
+  "target": "body",
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Shows a floating Instagram bubble. Shoppers click it to browse your posts and shop tagged products."
+    },
+    {
+      "type": "text",
+      "id": "feed_id",
+      "label": "Feed ID",
+      "info": "Leave empty to use your default feed. To use another feed, copy its Feed ID from the app's Feeds page."
+    },
+    {
+      "type": "select",
+      "id": "position",
+      "label": "Position",
+      "options": [
+        { "value": "right", "label": "Bottom right" },
+        { "value": "left", "label": "Bottom left" }
+      ],
+      "default": "right"
+    },
+    {
+      "type": "select",
+      "id": "show_on",
+      "label": "Show on",
+      "options": [
+        { "value": "all", "label": "All pages" },
+        { "value": "home", "label": "Home page only" },
+        { "value": "product", "label": "Product pages only" },
+        { "value": "home_product", "label": "Home and product pages" }
+      ],
+      "default": "all"
+    },
+    {
+      "type": "checkbox",
+      "id": "hide_on_mobile",
+      "label": "Hide on mobile",
+      "default": false
+    }
+  ]
+}
+{% endschema %}

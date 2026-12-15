@@ -4,10 +4,9 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { useFetcher, useLoaderData, useNavigate } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
-import { requireActivePlanForLiveStore } from "../billing-access.server";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   getInstagramAccount,
@@ -19,14 +18,22 @@ import {
   setInstagramPostsHiddenBulk,
   reorderInstagramPosts,
 } from "../instagram.server";
-import { getFeed, saveFeed, type FeedInput } from "../feed.server";
+import {
+  getFeedByIdOrDefault,
+  saveFeed,
+  updateFeedMeta,
+  type FeedInput,
+} from "../feed.server";
+import LayoutPreview from "../components/LayoutPreview";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import { resolveMediaUrl } from "../uploads.server";
 import {
+  addCollectionTag,
   addProductTag,
   canUseProductTagging,
   getProductTagsForPosts,
   removeProductTag,
+  type CollectionSearchResult,
   type ProductSearchResult,
 } from "../product-tags.server";
 import { resolveLocale, getDictionary } from "../i18n/resolve.server";
@@ -53,6 +60,9 @@ function relativeTime(iso: string, locale: string) {
   return rtf.format(0, "minute");
 }
 
+// Filename (without .liquid) of the app block in extensions/instagram-feed/blocks.
+const THEME_APP_BLOCK_HANDLE = "instagram_feed";
+
 const DEFAULT_FEED: FeedInput = {
   postsToShow: "own_posts",
   layout: "grid",
@@ -70,12 +80,14 @@ const DEFAULT_FEED: FeedInput = {
 };
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { admin, session } = await authenticate.admin(request);
-  await requireActivePlanForLiveStore(admin, request);
+  const { session } = await authenticate.admin(request);
 
   const instagramAccount = await getInstagramAccount(session.shop);
   const posts = instagramAccount ? await getAllInstagramPosts(session.shop) : [];
-  const feed = await getFeed(session.shop);
+  // ?feed=<id> selects which feed to edit; without it (old links, the
+  // Instagram OAuth callback) the shop's default feed is edited.
+  const requestedFeedId = new URL(request.url).searchParams.get("feed");
+  const feed = await getFeedByIdOrDefault(session.shop, requestedFeedId);
   const planHandle = await getCachedPlanHandle(session.shop);
   const canTagProducts = canUseProductTagging(planHandle);
 
@@ -88,6 +100,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const t = getDictionary(locale, "mainFeed");
   const tc = getDictionary(locale, "common");
   const tProduct = getDictionary<ProductTaggerDictionary>(locale, "productTagger");
+  const tSetup = getDictionary(locale, "themeSetup");
+  const tEditor = getDictionary(locale, "feedEditor");
+  const tLayouts = getDictionary(locale, "layouts");
+
+  // Theme editor deep link: opens the merchant's live theme on the home page
+  // with our app block (extensions/instagram-feed/blocks/instagram_feed.liquid)
+  // already inserted into a new Apps section, ready to position and save.
+  // eslint-disable-next-line no-undef
+  const apiKey = process.env.SHOPIFY_API_KEY || "";
+  const addBlockParams = new URLSearchParams({
+    template: "index",
+    addAppBlockId: `${apiKey}/${THEME_APP_BLOCK_HANDLE}`,
+    target: "newAppsSection",
+  });
 
   return {
     shop: session.shop,
@@ -95,6 +121,22 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     t,
     tc,
     tProduct,
+    tSetup,
+    tEditor,
+    tLayouts,
+    feedMeta: feed
+      ? {
+          id: feed.id,
+          name: feed.name,
+          status: feed.status,
+          isDefault: feed.isDefault,
+        }
+      : null,
+    justCreated: new URL(request.url).searchParams.get("created") === "1",
+    themeSetup: {
+      addBlockUrl: `https://${session.shop}/admin/themes/current/editor?${addBlockParams.toString()}`,
+      storefrontUrl: `https://${session.shop}`,
+    },
     instagram: instagramAccount
       ? {
           connected: true as const,
@@ -115,8 +157,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin, session } = await authenticate.admin(request);
-  await requireActivePlanForLiveStore(admin, request);
+  const { session } = await authenticate.admin(request);
   const formData = await request.formData();
   const intent = formData.get("intent");
   const locale = await resolveLocale(session.shop, request);
@@ -184,6 +225,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return { type: "updated" as const };
   }
 
+  if (intent === "tagCollection") {
+    const planHandle = await getCachedPlanHandle(session.shop);
+    if (!canUseProductTagging(planHandle)) {
+      return { type: "error" as const, error: t.errorProductPlanRequired };
+    }
+
+    const postId = String(formData.get("id"));
+    await addCollectionTag(session.shop, postId, {
+      id: String(formData.get("collectionId")),
+      handle: String(formData.get("collectionHandle")),
+      title: String(formData.get("collectionTitle")),
+      imageUrl: formData.get("collectionImageUrl")
+        ? String(formData.get("collectionImageUrl"))
+        : null,
+    });
+    return { type: "updated" as const };
+  }
+
   if (intent === "untagProduct") {
     const tagId = String(formData.get("tagId"));
     await removeProductTag(session.shop, tagId);
@@ -191,6 +250,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "saveFeed") {
+    const feedId = formData.get("feedId") ? String(formData.get("feedId")) : null;
+    const feedName = formData.get("feedName");
     const feed = await saveFeed(session.shop, {
       postsToShow: String(formData.get("postsToShow")),
       layout: String(formData.get("layout")),
@@ -205,7 +266,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       colsDesktop: Number(formData.get("colsDesktop")),
       rowsMobile: Number(formData.get("rowsMobile")),
       colsMobile: Number(formData.get("colsMobile")),
-    });
+    }, feedId);
+    if (typeof feedName === "string") {
+      await updateFeedMeta(session.shop, feed.id, { name: feedName });
+    }
     return { type: "saveFeed" as const, feed };
   }
 
@@ -215,10 +279,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export default function Index() {
   const fetcher = useFetcher<typeof action>();
   const postFetcher = useFetcher<typeof action>();
-  const { shop, instagram, posts, feed, canTagProducts, locale, t, tc, tProduct } =
-    useLoaderData<typeof loader>();
+  const {
+    shop,
+    instagram,
+    posts,
+    feed,
+    canTagProducts,
+    locale,
+    t,
+    tc,
+    tProduct,
+    tSetup,
+    tEditor,
+    tLayouts,
+    feedMeta,
+    justCreated,
+    themeSetup,
+  } = useLoaderData<typeof loader>();
 
   const shopify = useAppBridge();
+  const navigate = useNavigate();
   const isSubmitting = ["loading", "submitting"].includes(fetcher.state);
   const isSyncing = isSubmitting && fetcher.formData?.get("intent") === "sync";
   const isSaving =
@@ -260,6 +340,19 @@ export default function Index() {
         productCurrencyCode: product.currencyCode,
         productImageUrl: product.imageUrl ?? "",
         productVariantId: product.variantId,
+      },
+      { method: "POST" },
+    );
+
+  const tagCollection = (id: string, collection: CollectionSearchResult) =>
+    postFetcher.submit(
+      {
+        intent: "tagCollection",
+        id,
+        collectionId: collection.id,
+        collectionHandle: collection.handle,
+        collectionTitle: collection.title,
+        collectionImageUrl: collection.imageUrl ?? "",
       },
       { method: "POST" },
     );
@@ -340,6 +433,26 @@ export default function Index() {
     }
   }, [fetcher.data, shopify, t.toastSynced, t.toastFeedSaved, t.toastDisconnected]);
 
+  useEffect(() => {
+    if (justCreated) shopify.toast.show(tEditor.toastCreated);
+  }, [justCreated, shopify, tEditor.toastCreated]);
+
+  const copyFeedId = async () => {
+    if (!feedMeta) return;
+    try {
+      await navigator.clipboard.writeText(feedMeta.id);
+      shopify.toast.show(tEditor.copied);
+    } catch {
+      window.prompt(tEditor.feedIdLabel, feedMeta.id);
+    }
+  };
+
+  const previewImages = posts
+    .filter((post) => !post.hidden)
+    .map((post) => post.thumbnailUrl ?? (post.mediaType === "VIDEO" ? null : post.mediaUrl))
+    .filter((url): url is string => Boolean(url))
+    .slice(0, 8);
+
   const syncPosts = () =>
     fetcher.submit({ intent: "sync" }, { method: "POST" });
 
@@ -367,7 +480,35 @@ export default function Index() {
       <div className={styles.workspace}>
         <div className={styles.pageHeader}>
           <div>
-            <h1>{t.heroHeading}</h1>
+            <a
+              href="/app/feeds"
+              onClick={(event) => {
+                event.preventDefault();
+                navigate("/app/feeds");
+              }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                marginBottom: 6,
+                color: "#786c82",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              <span aria-hidden="true">←</span> {tEditor.backToFeeds}
+            </a>
+            <h1>
+              {feedMeta?.name ?? t.heroHeading}
+              {feedMeta?.isDefault && (
+                <span className={styles.feedBadge}>{tEditor.defaultBadge}</span>
+              )}
+              {feedMeta?.status === "paused" && (
+                <span className={`${styles.feedBadge} ${styles.feedBadgeMuted}`}>
+                  {tEditor.pausedBadge}
+                </span>
+              )}
+            </h1>
             <p>{t.heroSubtitle}</p>
           </div>
           <button
@@ -526,6 +667,75 @@ export default function Index() {
           </div>
         )}
 
+        <section
+          className={styles.themeSetup}
+          aria-labelledby="theme-setup-heading"
+        >
+          <div className={styles.themeSetupHeader}>
+            <div>
+              <h2 id="theme-setup-heading">{tSetup.heading}</h2>
+              <p>{tSetup.subtitle}</p>
+            </div>
+            <div className={styles.themeSetupActions}>
+              <s-button
+                href={themeSetup.addBlockUrl}
+                target="_top"
+                variant="primary"
+                icon="theme-edit"
+              >
+                {tSetup.addButton}
+              </s-button>
+              <s-button
+                href={themeSetup.storefrontUrl}
+                target="_blank"
+                icon="view"
+              >
+                {tSetup.previewButton}
+              </s-button>
+            </div>
+          </div>
+
+          {feedMeta && (
+            <div className={styles.feedIdBox}>
+              <div>
+                <strong>{tEditor.feedIdLabel}</strong>
+                <span>{tEditor.feedIdHelp}</span>
+              </div>
+              <div className={styles.feedIdValue}>
+                <code>{feedMeta.id}</code>
+                <s-button icon="clipboard" onClick={copyFeedId}>
+                  {tEditor.copy}
+                </s-button>
+              </div>
+            </div>
+          )}
+
+          <ol className={styles.themeSetupSteps}>
+            {[1, 2, 3, 4].map((step) => (
+              <li key={step}>
+                <span className={styles.themeSetupStepNumber} aria-hidden="true">
+                  {step}
+                </span>
+                <div>
+                  <strong>{tSetup[`step${step}Title`]}</strong>
+                  <span>{tSetup[`step${step}Body`]}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <details className={styles.themeSetupManual}>
+            <summary>{tSetup.manualHeading}</summary>
+            <ol>
+              <li>{tSetup.manual1}</li>
+              <li>{tSetup.manual2}</li>
+              <li>{tSetup.manual3}</li>
+              <li>{tSetup.manual4}</li>
+            </ol>
+            <p>{tSetup.helpNote}</p>
+          </details>
+        </section>
+
         <div className={styles.editor}>
           <form
             id="feed-form"
@@ -550,7 +760,18 @@ export default function Index() {
               aria-labelledby="layout-heading"
             >
               <h3 id="layout-heading">{t.layoutSectionHeading}</h3>
+              {feedMeta && <input type="hidden" name="feedId" value={feedMeta.id} />}
               <div className={styles.fieldGrid}>
+                {feedMeta && (
+                  <div className={styles.fullWidth}>
+                    <s-text-field
+                      label={tEditor.feedNameLabel}
+                      name="feedName"
+                      defaultValue={feedMeta.name}
+                      maxLength={120}
+                    />
+                  </div>
+                )}
                 <s-select
                   label={t.postsToShowLabel}
                   name="postsToShow"
@@ -570,7 +791,18 @@ export default function Index() {
                 >
                   <legend>{t.layoutLegend}</legend>
                   <div className={styles.layoutOptions}>
-                    {(["grid", "slider", "list"] as const).map((layout) => (
+                    {(
+                      [
+                        "grid",
+                        "slider",
+                        "masonry",
+                        "highlight",
+                        "coverflow",
+                        "collage",
+                        "list",
+                        "floating",
+                      ] as const
+                    ).map((layout) => (
                       <label key={layout} className={styles.layoutOption}>
                         <input
                           type="radio"
@@ -579,21 +811,14 @@ export default function Index() {
                           defaultChecked={feed.layout === layout}
                         />
                         <span className={styles.layoutTile}>
-                          <span className={styles[layout]} aria-hidden="true">
-                            {Array.from(
-                              { length: layout === "grid" ? 6 : 3 },
-                              (_, index) => (
-                                <i key={index} />
-                              ),
-                            )}
+                          <span className={styles.layoutPreviewMini} aria-hidden="true">
+                            <LayoutPreview
+                              layout={layout}
+                              images={previewImages}
+                              height={64}
+                            />
                           </span>
-                          <span>
-                            {layout === "grid"
-                              ? t.gridOption
-                              : layout === "slider"
-                                ? t.sliderOption
-                                : t.listOption}
-                          </span>
+                          <span>{tLayouts[layout]}</span>
                         </span>
                       </label>
                     ))}
@@ -731,6 +956,7 @@ export default function Index() {
                   <span className={styles.count}>{posts.length}</span>
                 </div>
                 <p>{t.postsSubtitle}</p>
+                <p className={styles.sharedNote}>{tEditor.sharedPostsNote}</p>
               </div>
               <span className={styles.gallerySource}>
                 <s-icon type="image" size="small" />
@@ -939,6 +1165,9 @@ export default function Index() {
                               )
                             }
                             onTag={(product) => tagProduct(post.id, product)}
+                            onTagCollection={(collection) =>
+                              tagCollection(post.id, collection)
+                            }
                             onUntag={untagProduct}
                             disabled={!canTagProducts}
                             t={tProduct}

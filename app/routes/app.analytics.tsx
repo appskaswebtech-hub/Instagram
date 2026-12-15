@@ -1,11 +1,9 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
-import { requireActivePlanForLiveStore } from "../billing-access.server";
 import PageFooter from "../components/PageFooter";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { admin } = await authenticate.admin(request);
-  await requireActivePlanForLiveStore(admin, request);
+  await authenticate.admin(request);
   return null;
 };
 
