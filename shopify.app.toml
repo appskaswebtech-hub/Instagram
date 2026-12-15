@@ -2,7 +2,7 @@
 
 client_id = "cddd2785e3764c63a8064ed10b1926da"
 name = "InstaGallery"
-application_url = "https://moderator-beth-scotland-microphone.trycloudflare.com"
+application_url = "https://instavo.kaswebtechsolutions.com"
 embedded = true
 handle = "instagallery-4"
 
@@ -39,18 +39,18 @@ use_legacy_install_flow = false
 
 [auth]
 redirect_urls = [
-  "https://moderator-beth-scotland-microphone.trycloudflare.com/api/auth",
-  "https://moderator-beth-scotland-microphone.trycloudflare.com/auth/callback"
+  "https://instavo.kaswebtechsolutions.com/api/auth",
+  "https://instavo.kaswebtechsolutions.com/auth/callback"
 ]
 
 [app_proxy]
-url = "https://moderator-beth-scotland-microphone.trycloudflare.com/proxy"
+url = "https://instavo.kaswebtechsolutions.com/proxy"
 subpath = "instafeed"
 prefix = "apps"
 
 [network_access]
 allowed_navigation_hosts = [ ]
-allowed_sources = [ "https://moderator-beth-scotland-microphone.trycloudflare.com" ]
+allowed_sources = [ "https://instavo.kaswebtechsolutions.com" ]
 
 [product.metafields.app.demo_info]
 type = "single_line_text_field"

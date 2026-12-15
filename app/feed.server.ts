@@ -153,8 +153,6 @@ export async function createFeed(
       ...data,
       layout: normalizeLayout(data.layout),
       showProfile: data.showProfile ?? PROFILE_LAYOUTS.has(normalizeLayout(data.layout)),
-      // New feeds start transparent (older feeds keep the bordered card).
-      background: "transparent",
       // Layouts created without a heading start with "Show custom text" off.
       ...(data.title !== undefined ? { showTitle: Boolean(data.title) } : {}),
       shop,
@@ -340,7 +338,7 @@ export async function saveFeedBuilder(shop: string, id: string, raw: Partial<Fee
       postGap: optionalInt(raw.postGap, 0, 60),
       paddingTop: clampInt(raw.paddingTop, 0, 120, 28),
       paddingBottom: clampInt(raw.paddingBottom, 0, 120, 28),
-      background: pick(raw.background, BACKGROUNDS, "frame"),
+      background: pick(raw.background, BACKGROUNDS, "transparent"),
       bgColor: hexColor(raw.bgColor, "#ffffff"),
       profileAvatar: raw.profileAvatar !== false,
       profileName: raw.profileName !== false,

@@ -865,7 +865,7 @@ export default function FeedPreview({
   const hasProfileCard = settings.layout === "split" || settings.layout === "scattered";
 
   const mobile = device === "mobile";
-  const background = settings.background ?? "frame";
+  const background = settings.background ?? "transparent";
   const sidePad = background === "transparent" ? 0 : mobile ? 14 : 24;
   const vPad = (value: number | undefined) => value ?? 28;
   const boxStyle: CSSProperties | undefined = isFloating

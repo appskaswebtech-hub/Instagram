@@ -1229,7 +1229,7 @@ export default function FeedBuilder() {
                     {settings.layout !== "floating" && (
                       <div className={styles.subsection} style={{ borderTop: "none", paddingTop: 0 }}>
                         <h4 className={styles.subheading}>{t.backgroundHeading}</h4>
-                        {(["frame", "transparent", "color"] as const).map((value) => (
+                        {(["transparent", "color", "frame"] as const).map((value) => (
                           <label key={value} className={styles.checkbox} style={{ marginTop: 6 }}>
                             <input
                               type="radio"

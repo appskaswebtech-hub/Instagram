@@ -2447,7 +2447,8 @@
         root.style.setProperty('--instafeed-pt', (typeof feed.paddingTop === 'number' ? feed.paddingTop : 28) + 'px');
         root.style.setProperty('--instafeed-pb', (typeof feed.paddingBottom === 'number' ? feed.paddingBottom : 28) + 'px');
         root.style.setProperty('--instafeed-heading-gap', (typeof feed.headingGap === 'number' ? feed.headingGap : 12) + 'px');
-        var background = isFloating ? 'frame' : (feed.background || 'frame');
+        // Transparent unless the merchant picked a colour or the bordered card.
+        var background = isFloating ? 'frame' : (feed.background || 'transparent');
         root.classList.toggle('instafeed-bg-transparent', background === 'transparent');
         root.classList.toggle('instafeed-bg-color', background === 'color');
         if (background === 'color') root.style.setProperty('--instafeed-bg', feed.bgColor || '#ffffff');
