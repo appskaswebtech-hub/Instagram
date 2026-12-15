@@ -104,8 +104,6 @@ export interface FeedEditorInput {
   postGap: number | null;
   paddingTop: number;
   paddingBottom: number;
-  feedWidth: string;
-  maxWidth: number;
   background: string;
   bgColor: string;
   profileAvatar: boolean;
@@ -124,7 +122,6 @@ export const TITLE_WEIGHTS = ["normal", "medium", "semibold", "bold"] as const;
 export const TEXT_ALIGNS = ["left", "center", "right"] as const;
 export const BACKGROUNDS = ["frame", "transparent", "color"] as const;
 export const VIDEO_PLAY = ["none", "visible", "hover"] as const;
-export const FEED_WIDTHS = ["theme", "full", "custom"] as const;
 /** Pixel gap for the older named spacing presets (feeds saved before postGap). */
 export const SPACING_PX: Record<string, number> = { none: 0, small: 8, medium: 16, large: 24 };
 
@@ -341,8 +338,6 @@ export async function saveFeedBuilder(shop: string, id: string, raw: Partial<Fee
       postGap: optionalInt(raw.postGap, 0, 60),
       paddingTop: clampInt(raw.paddingTop, 0, 120, 28),
       paddingBottom: clampInt(raw.paddingBottom, 0, 120, 28),
-      feedWidth: pick(raw.feedWidth, FEED_WIDTHS, "theme"),
-      maxWidth: clampInt(raw.maxWidth, 400, 3000, 1400),
       background: pick(raw.background, BACKGROUNDS, "transparent"),
       bgColor: hexColor(raw.bgColor, "#ffffff"),
       profileAvatar: raw.profileAvatar !== false,

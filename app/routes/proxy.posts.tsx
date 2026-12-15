@@ -203,8 +203,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           postGap: feed.postGap,
           paddingTop: feed.paddingTop,
           paddingBottom: feed.paddingBottom,
-          feedWidth: feed.feedWidth,
-          maxWidth: feed.maxWidth,
           background: feed.background,
           bgColor: feed.bgColor,
           profileAvatar: feed.profileAvatar,

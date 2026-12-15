@@ -153,8 +153,6 @@ function toSettings(feed: StoredFeed): BuilderSettings {
     postGap: feed.postGap,
     paddingTop: feed.paddingTop,
     paddingBottom: feed.paddingBottom,
-    feedWidth: feed.feedWidth,
-    maxWidth: feed.maxWidth,
     background: feed.background,
     bgColor: feed.bgColor,
     profileAvatar: feed.profileAvatar,
@@ -1220,40 +1218,6 @@ export default function FeedBuilder() {
                           onChange={(value) => update("paddingBottom", value)}
                         />
                       </>
-                    )}
-                    {settings.layout !== "floating" && (
-                      <div className={styles.subsection}>
-                        <h4 className={styles.subheading}>{t.feedWidth}</h4>
-                        <div className={styles.segmented}>
-                          {(
-                            [
-                              ["theme", t.widthTheme],
-                              ["full", t.widthFull],
-                              ["custom", t.widthCustom],
-                            ] as const
-                          ).map(([value, label]) => (
-                            <button
-                              key={value}
-                              type="button"
-                              className={settings.feedWidth === value ? styles.segmentActive : undefined}
-                              onClick={() => update("feedWidth", value)}
-                            >
-                              {label}
-                            </button>
-                          ))}
-                        </div>
-                        <span className={styles.help}>{t.feedWidthHelp}</span>
-                        {settings.feedWidth === "custom" && (
-                          <SliderField
-                            label={t.maxWidthLabel}
-                            value={settings.maxWidth}
-                            min={400}
-                            max={3000}
-                            unit="px"
-                            onChange={(value) => update("maxWidth", value)}
-                          />
-                        )}
-                      </div>
                     )}
                   </div>
                 </details>
