@@ -202,7 +202,9 @@ interface InstagramMediaNode {
   id: string;
   caption?: string;
   media_type: string;
-  media_url: string;
+  // Instagram leaves this out for some videos (e.g. reels with copyrighted
+  // music); only thumbnail_url is sent then.
+  media_url?: string;
   thumbnail_url?: string;
   permalink: string;
   timestamp: string;
@@ -242,7 +244,7 @@ async function fetchAllInstagramMedia(accessToken: string) {
 
 interface CarouselChild {
   media_type: string;
-  media_url: string;
+  media_url?: string;
   thumbnail_url?: string;
 }
 
@@ -614,6 +616,12 @@ export async function syncInstagramPosts(shop: string) {
 
   await Promise.all(
     media.map(async (node) => {
+      // A video without a playable URL is shown as its thumbnail image (a
+      // click still opens it on Instagram). Nothing at all to show: skip it.
+      const mediaUrl = node.media_url || node.thumbnail_url;
+      if (!mediaUrl) return null;
+      const mediaType = node.media_url ? node.media_type : "IMAGE";
+
       // Albums normally come with their children expanded; fetch them
       // separately only when Instagram left them out.
       let children: CarouselChild[] | null = null;
@@ -624,18 +632,21 @@ export async function syncInstagramPosts(shop: string) {
       }
 
       const data = {
-        mediaType: node.media_type,
-        mediaUrl: node.media_url,
+        mediaType,
+        mediaUrl,
         thumbnailUrl: node.thumbnail_url ?? null,
         permalink: node.permalink,
         caption: node.caption,
         carouselChildren: children
           ? JSON.stringify(
-              children.map((child) => ({
-                media_type: child.media_type,
-                media_url: child.media_url,
-                thumbnail_url: child.thumbnail_url ?? null,
-              })),
+              children
+                .filter((child) => child.media_url || child.thumbnail_url)
+                .map((child) => ({
+                  // Same fallback as above for slides without a video URL.
+                  media_type: child.media_url ? child.media_type : "IMAGE",
+                  media_url: child.media_url || child.thumbnail_url,
+                  thumbnail_url: child.thumbnail_url ?? null,
+                })),
             )
           : null,
         timestamp: new Date(node.timestamp),
