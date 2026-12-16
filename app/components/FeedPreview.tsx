@@ -562,9 +562,10 @@ export default function FeedPreview({
   } else {
     switch (settings.layout) {
       case "slider": {
-        // Same rule as the storefront: few posts stretch to fill the row;
-        // more posts than columns get arrows and page dots.
-        const slots = Math.max(1, Math.min(cols, shown.length));
+        // Same rule as the storefront: every post is one column wide (with
+        // fewer posts than columns the rest of the row stays empty); more
+        // posts than columns get arrows and page dots.
+        const slots = Math.max(1, cols);
         const pages = Math.ceil(shown.length / slots);
         body = (
           <div>

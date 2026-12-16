@@ -1418,9 +1418,10 @@
         }
 
         if (layout === 'slider') {
-          // Never show more slots than there are posts, so few posts fill the row.
+          // Each post is exactly one column wide ("Columns" setting), even
+          // when there are fewer posts than columns.
           var shownCount = Math.min(maxPosts, posts.length);
-          container.style.setProperty('--instafeed-slider-cols', Math.max(1, Math.min(cols, shownCount)));
+          container.style.setProperty('--instafeed-slider-cols', Math.max(1, cols));
           var sliderWrap = document.createElement('div');
           sliderWrap.className = 'instafeed-slider-wrap';
           sliderWrap.appendChild(container);
@@ -1442,7 +1443,7 @@
             sliderWrap.appendChild(prevBtn);
             sliderWrap.appendChild(nextBtn);
             // Page dots under the slider.
-            var pageCount = Math.min(Math.ceil(shownCount / Math.max(1, Math.min(cols, shownCount))), 10);
+            var pageCount = Math.min(Math.ceil(shownCount / Math.max(1, cols)), 10);
             var dots = el('div', 'instafeed-page-dots');
             for (var d = 0; d < pageCount; d++) {
               (function (page) {
