@@ -678,18 +678,21 @@ export default function FeedBuilder() {
   const notEnough = needed !== null && previewPosts.length > 0 && previewPosts.length < needed;
   const colsKey = device === "mobile" ? "colsMobile" : "colsDesktop";
   const rowsKey = device === "mobile" ? "rowsMobile" : "rowsDesktop";
-  const usesGrid = [
-    "grid",
-    "masonry",
-    "highlight",
-    "slider",
-    "stories",
-    "carousel",
-    "stacked",
-    "split",
-    "shop_grid",
-    "shop_slider",
-  ].includes(settings.layout);
+  const usesGrid =
+    [
+      "grid",
+      "masonry",
+      "highlight",
+      "slider",
+      "stories",
+      "carousel",
+      "stacked",
+      "split",
+      "shop_grid",
+      "shop_slider",
+    ].includes(settings.layout) ||
+    // Scattered: posts per row on phones; desktop is a fixed 3-column design.
+    (settings.layout === "scattered" && device === "mobile");
   const maxPosts = Math.min(MAX_FEED_POSTS, data.postLimit);
   const showCustomText = settings.showTitle || settings.showSubtitle;
   // Highlight rows only apply on phones; on desktop it scrolls sideways.
