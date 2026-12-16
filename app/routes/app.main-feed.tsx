@@ -12,6 +12,8 @@ import {
   getInstagramAccount,
   ensureFreshInstagramMedia,
   getAllInstagramPosts,
+  isInstagramAuthError,
+  markInstagramConnectionInvalid,
   syncInstagramPosts,
   disconnectInstagramAccount,
   setInstagramPostPinned,
@@ -169,8 +171,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const t = getDictionary(locale, "mainFeed");
 
   if (intent === "sync") {
-    const syncedCount = await syncInstagramPosts(session.shop);
-    return { type: "sync" as const, syncedCount };
+    try {
+      const syncedCount = await syncInstagramPosts(session.shop);
+      return { type: "sync" as const, syncedCount };
+    } catch (error) {
+      // Instagram refused the token: show the reconnect message instead of
+      // an error page, and keep showing the Reconnect banner from now on.
+      if (isInstagramAuthError(error)) {
+        await markInstagramConnectionInvalid(session.shop);
+        return { type: "syncError" as const, reason: "reconnect" as const };
+      }
+      console.error("Instagram sync failed:", error);
+      return { type: "syncError" as const, reason: "failed" as const };
+    }
   }
 
   if (intent === "disconnectInstagram") {
@@ -430,13 +443,18 @@ export default function Index() {
         interpolate(t.toastSynced, { count: fetcher.data.syncedCount }),
       );
     }
+    if (fetcher.data?.type === "syncError") {
+      shopify.toast.show(fetcher.data.reason === "reconnect" ? t.syncReconnectToast : t.syncFailedToast, {
+        isError: true,
+      });
+    }
     if (fetcher.data?.type === "saveFeed") {
       shopify.toast.show(t.toastFeedSaved);
     }
     if (fetcher.data?.type === "disconnect") {
       shopify.toast.show(t.toastDisconnected);
     }
-  }, [fetcher.data, shopify, t.toastSynced, t.toastFeedSaved, t.toastDisconnected]);
+  }, [fetcher.data, shopify, t.toastSynced, t.toastFeedSaved, t.toastDisconnected, t.syncReconnectToast, t.syncFailedToast]);
 
   useEffect(() => {
     if (justCreated) shopify.toast.show(tEditor.toastCreated);
@@ -645,6 +663,16 @@ export default function Index() {
           <div className={`${styles.inlineBanner} ${styles.warningBanner}`}>
             <strong>{t.reconnectBannerHeading}</strong>
             <span>{t.reconnectBannerBody}</span>
+            <div className={styles.bannerActions}>
+              <s-button
+                href={`/instagram/connect?shop=${encodeURIComponent(shop)}`}
+                target="_top"
+                variant="primary"
+                icon="connect"
+              >
+                {t.reconnectButton}
+              </s-button>
+            </div>
           </div>
         )}
 

@@ -450,6 +450,25 @@ export function getInstagramStories(shop: string) {
   });
 }
 
+// ---------- Revoked connections ----------
+/** True for Instagram's "this token can no longer be used" errors (code 190). */
+export function isInstagramAuthError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("OAuthException") || message.includes('"code":190');
+}
+
+/**
+ * Remembers that Instagram refused the shop's token (revoked, app removed,
+ * account checkpoint) by marking it expired, so the admin shows the
+ * "Reconnect" banner and button. Reconnecting stores a new expiry date.
+ */
+export async function markInstagramConnectionInvalid(shop: string) {
+  await prisma.$executeRaw`
+    UPDATE \`InstagramAccount\`
+    SET tokenExpiresAt = ${new Date(Date.now() - 1000)}
+    WHERE shop = ${shop} AND tokenExpiresAt > NOW()`;
+}
+
 // ---------- Access token ----------
 // Long-lived tokens last 60 days and can be extended (to a new 60 days) once
 // they are at least a day old. Done during syncs so a store that keeps its
@@ -516,9 +535,9 @@ export function freshenInstagramMedia(shop: string): Promise<void> {
     if (!stale) return;
     await syncInstagramPosts(shop);
   })()
-    .catch((error) => {
-      const message = error instanceof Error ? error.message : String(error);
-      if (message.includes("OAuthException")) {
+    .catch(async (error) => {
+      if (isInstagramAuthError(error)) {
+        await markInstagramConnectionInvalid(shop).catch(() => {});
         // Retry much later; logged as one line, not a stack trace.
         freshenAttemptAt.set(shop, Date.now() + FRESHEN_DEAD_TOKEN_RETRY_MS - FRESHEN_RETRY_MS);
         console.warn(`Instagram connection for ${shop} is no longer valid; the merchant needs to reconnect.`);
