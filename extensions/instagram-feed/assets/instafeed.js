@@ -1202,7 +1202,12 @@
         }
         var posts = data.posts || [];
         var feed = data.feed || {};
+        // Phones get the feed's mobile settings (layout, ratio, radius, heading...).
+        if (window.matchMedia('(max-width: 749px)').matches && feed.mobile) {
+          feed = Object.assign({}, feed, feed.mobile);
+        }
         if (forcedLayout) feed.layout = forcedLayout;
+        if (feed.postsLimit > 0) posts = posts.slice(0, feed.postsLimit);
         var isFloating = feed.layout === 'floating';
         // Floating feeds render only the bubble: no bordered box or title.
         root.classList.toggle('instafeed-is-floating', isFloating);

@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
 import prisma from "./db.server";
-import { cacheRemoteFile } from "./uploads.server";
 
 const INSTAGRAM_OAUTH_BASE = "https://www.instagram.com/oauth/authorize";
 const INSTAGRAM_TOKEN_URL = "https://api.instagram.com/oauth/access_token";
@@ -210,13 +208,15 @@ interface InstagramMediaNode {
   timestamp: string;
   like_count?: number;
   comments_count?: number;
+  children?: { data?: CarouselChild[] };
 }
 
 async function fetchAllInstagramMedia(accessToken: string) {
   const media: InstagramMediaNode[] = [];
 
   const params = new URLSearchParams({
-    fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count",
+    fields:
+      "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,like_count,comments_count,children{media_type,media_url,thumbnail_url}",
     access_token: accessToken,
     limit: "50",
   });
@@ -246,32 +246,50 @@ interface CarouselChild {
   thumbnail_url?: string;
 }
 
-function extensionFromUrl(url: string, isVideo: boolean) {
+// ---------- Media URLs ----------
+// Media is shown straight from Instagram's CDN (nothing is stored on our
+// server). Those URLs are signed and stop working after a few days; the
+// expiry is the hex unix time in their "oe" query parameter. Before they
+// expire the posts are re-fetched from Instagram, which returns fresh URLs.
+const URL_REFRESH_BEFORE_MS = 24 * 60 * 60 * 1000;
+
+/** When an Instagram CDN URL stops working, or null if it never does. */
+export function instagramUrlExpiresAt(url: string | null | undefined) {
+  if (!url || url.startsWith("/")) return null;
   try {
-    const pathname = new URL(url).pathname;
-    const match = pathname.match(/\.(jpg|jpeg|png|webp|mp4|mov|webm)$/i);
-    if (match) return `.${match[1].toLowerCase()}`;
+    const oe = new URL(url).searchParams.get("oe");
+    if (!oe || !/^[0-9a-f]+$/i.test(oe)) return null;
+    return new Date(parseInt(oe, 16) * 1000);
   } catch {
-    // Not a parseable URL - fall through to the type-based default.
+    return null;
   }
-  return isVideo ? ".mp4" : ".jpg";
 }
 
-// Downloads an Instagram-hosted media URL into our own storage, keyed by a
-// name derived from the Instagram media id so re-syncing the same post skips
-// the re-download. Falls back to the original URL if the fetch fails (it's
-// still fresh right after an Instagram API call, just not long-term stable).
-async function cacheInstagramMedia(
-  key: string,
-  url: string | undefined,
-  mediaType: string,
-) {
-  if (!url) return url;
+/**
+ * True when a stored media URL must be replaced: it is a copy from the old
+ * local "/uploads/ig-..." storage, or an Instagram URL that expires within
+ * a day.
+ */
+function needsNewUrl(url: string | null | undefined, now = Date.now()) {
+  if (!url) return false;
+  if (url.startsWith("/uploads/")) return true;
+  const expiresAt = instagramUrlExpiresAt(url);
+  return expiresAt !== null && expiresAt.getTime() - now < URL_REFRESH_BEFORE_MS;
+}
 
-  const isVideo = mediaType === "VIDEO";
-  const filename = `ig-${key}${extensionFromUrl(url, isVideo)}`;
-  const cachedUrl = await cacheRemoteFile(url, filename);
-  return cachedUrl ?? url;
+function isExpired(url: string | null | undefined, now = Date.now()) {
+  const expiresAt = instagramUrlExpiresAt(url);
+  return expiresAt !== null && expiresAt.getTime() <= now;
+}
+
+function carouselUrls(json: string | null) {
+  if (!json) return [] as string[];
+  try {
+    const children = JSON.parse(json) as Array<{ media_url?: string | null; thumbnail_url?: string | null }>;
+    return children.flatMap((child) => [child.media_url, child.thumbnail_url]).filter(Boolean) as string[];
+  } catch {
+    return [];
+  }
 }
 
 async function fetchCarouselChildren(mediaId: string, accessToken: string) {
@@ -313,18 +331,6 @@ async function fetchInstagramProfileStats(accessToken: string) {
   }
 }
 
-// Instagram's picture URLs expire, so keep our own copy like post media.
-// The file name changes when the photo changes (its CDN path changes).
-async function cacheProfilePicture(igUserId: string, url: string | undefined) {
-  if (!url) return undefined;
-  try {
-    const hash = createHash("sha1").update(new URL(url).pathname).digest("hex").slice(0, 10);
-    return (await cacheInstagramMedia(`profile-${igUserId}-${hash}`, url, "IMAGE")) ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 // When each shop's profile was last fetched by this server process.
 const profileRefreshedAt = new Map<string, number>();
 const PROFILE_REFRESH_MS = 6 * 60 * 60 * 1000;
@@ -340,7 +346,10 @@ export async function refreshInstagramProfile(shop: string) {
   if (!account) return null;
 
   const missing =
-    account.followersCount === null || account.mediaCount === null || !account.profilePictureUrl;
+    account.followersCount === null ||
+    account.mediaCount === null ||
+    !account.profilePictureUrl ||
+    needsNewUrl(account.profilePictureUrl);
   const age = Date.now() - (profileRefreshedAt.get(shop) ?? 0);
   if (age < (missing ? PROFILE_RETRY_MS : PROFILE_REFRESH_MS)) return account;
   profileRefreshedAt.set(shop, Date.now());
@@ -349,9 +358,7 @@ export async function refreshInstagramProfile(shop: string) {
   if (!stats) return account;
   const data = {
     username: stats.username || account.username,
-    profilePictureUrl:
-      (await cacheProfilePicture(account.igUserId, stats.profile_picture_url)) ??
-      account.profilePictureUrl,
+    profilePictureUrl: stats.profile_picture_url || account.profilePictureUrl,
     followersCount: stats.followers_count ?? account.followersCount,
     mediaCount: stats.media_count ?? account.mediaCount,
   };
@@ -368,8 +375,7 @@ export async function refreshInstagramProfile(shop: string) {
 
 // ---------- Stories (Stories bar layout) ----------
 // Instagram only returns a business/creator account's active stories (last
-// 24 hours), and their media URLs expire, so they are cached like posts and
-// refreshed regularly. Failures (no stories permission, expired token) are
+// 24 hours); their media URLs are re-fetched regularly. Failures (no stories permission, expired token) are
 // silent: the Stories bar simply stays hidden.
 const STORY_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const STORIES_REFRESH_MS = 30 * 60 * 1000;
@@ -413,14 +419,10 @@ export async function refreshInstagramStories(shop: string, force = false) {
   const cutoff = new Date(Date.now() - STORY_LIFETIME_MS);
   const active = stories.filter((story) => story.media_url && new Date(story.timestamp) > cutoff);
   for (const story of active) {
-    const [mediaUrl, thumbnailUrl] = await Promise.all([
-      cacheInstagramMedia(`story-${story.id}`, story.media_url, story.media_type),
-      cacheInstagramMedia(`story-${story.id}-thumb`, story.thumbnail_url, "IMAGE"),
-    ]);
     const data = {
       mediaType: story.media_type,
-      mediaUrl: mediaUrl ?? story.media_url ?? "",
-      thumbnailUrl: thumbnailUrl ?? null,
+      mediaUrl: story.media_url ?? "",
+      thumbnailUrl: story.thumbnail_url ?? null,
       permalink: story.permalink ?? null,
       timestamp: new Date(story.timestamp),
     };
@@ -448,6 +450,132 @@ export function getInstagramStories(shop: string) {
   });
 }
 
+// ---------- Access token ----------
+// Long-lived tokens last 60 days and can be extended (to a new 60 days) once
+// they are at least a day old. Done during syncs so a store that keeps its
+// feed visible never needs to reconnect.
+const TOKEN_REFRESH_WHEN_LEFT_MS = 50 * 24 * 60 * 60 * 1000;
+
+async function refreshAccessTokenIfNeeded(account: {
+  shop: string;
+  accessToken: string;
+  tokenExpiresAt: Date;
+}) {
+  const left = account.tokenExpiresAt.getTime() - Date.now();
+  if (left <= 0 || left > TOKEN_REFRESH_WHEN_LEFT_MS) return null;
+  try {
+    const params = new URLSearchParams({
+      grant_type: "ig_refresh_token",
+      access_token: account.accessToken,
+    });
+    const response = await fetch(`${INSTAGRAM_GRAPH_BASE}/refresh_access_token?${params.toString()}`);
+    if (!response.ok) return null;
+    const json = (await response.json()) as { access_token?: string; expires_in?: number };
+    if (!json.access_token) return null;
+    const tokenExpiresAt = new Date(Date.now() + (json.expires_in ?? 60 * 24 * 60 * 60) * 1000);
+    await prisma.$executeRaw`
+      UPDATE \`InstagramAccount\`
+      SET accessToken = ${json.access_token}, tokenExpiresAt = ${tokenExpiresAt}
+      WHERE shop = ${account.shop}`;
+    return json.access_token;
+  } catch {
+    return null;
+  }
+}
+
+// ---------- Keeping media URLs fresh ----------
+const FRESHEN_RETRY_MS = 10 * 60 * 1000;
+// A revoked/expired token won't fix itself until the merchant reconnects.
+const FRESHEN_DEAD_TOKEN_RETRY_MS = 6 * 60 * 60 * 1000;
+const freshenAttemptAt = new Map<string, number>();
+const freshenRunning = new Map<string, Promise<void>>();
+
+/**
+ * Re-syncs a shop's posts when any stored media URL is old local storage or
+ * expires within a day. Throttled per shop; concurrent callers share one run.
+ * Resolves once the shop's URLs are usable (or the refresh gave up).
+ */
+export function freshenInstagramMedia(shop: string): Promise<void> {
+  const running = freshenRunning.get(shop);
+  if (running) return running;
+  if (Date.now() - (freshenAttemptAt.get(shop) ?? 0) < FRESHEN_RETRY_MS) return Promise.resolve();
+
+  freshenAttemptAt.set(shop, Date.now());
+  const run = (async () => {
+    const posts = await prisma.instagramPost.findMany({
+      where: { shop },
+      select: { mediaUrl: true, thumbnailUrl: true, carouselChildren: true },
+    });
+    const now = Date.now();
+    const stale = posts.some(
+      (post) =>
+        needsNewUrl(post.mediaUrl, now) ||
+        needsNewUrl(post.thumbnailUrl, now) ||
+        carouselUrls(post.carouselChildren).some((url) => needsNewUrl(url, now)),
+    );
+    if (!stale) return;
+    await syncInstagramPosts(shop);
+  })()
+    .catch((error) => {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes("OAuthException")) {
+        // Retry much later; logged as one line, not a stack trace.
+        freshenAttemptAt.set(shop, Date.now() + FRESHEN_DEAD_TOKEN_RETRY_MS - FRESHEN_RETRY_MS);
+        console.warn(`Instagram connection for ${shop} is no longer valid; the merchant needs to reconnect.`);
+        return;
+      }
+      console.error(`Refreshing Instagram media URLs for ${shop} failed:`, error);
+    })
+    .finally(() => {
+      freshenRunning.delete(shop);
+    });
+  freshenRunning.set(shop, run);
+  return run;
+}
+
+/**
+ * For request handlers: refreshes in the background, but waits (up to
+ * `waitMs`) when some URL has already expired, so visitors don't get broken
+ * images.
+ */
+export async function ensureFreshInstagramMedia(
+  shop: string,
+  posts: Array<{ mediaUrl: string; thumbnailUrl: string | null }>,
+  waitMs = 8000,
+) {
+  const run = freshenInstagramMedia(shop);
+  const now = Date.now();
+  const expired = posts.some((post) => isExpired(post.mediaUrl, now) || isExpired(post.thumbnailUrl, now));
+  if (!expired) return false;
+  await Promise.race([run, new Promise((resolve) => setTimeout(resolve, waitMs))]);
+  return true;
+}
+
+const REFRESHER_INTERVAL_MS = 60 * 60 * 1000;
+
+/**
+ * Hourly background job: refreshes URLs for every connected shop that needs
+ * it, so feeds stay working even on stores with no recent visitors.
+ * Safe to call more than once.
+ */
+export function startInstagramMediaRefresher() {
+  const state = globalThis as typeof globalThis & { __igMediaRefresher?: NodeJS.Timeout };
+  if (state.__igMediaRefresher) return;
+  const tick = async () => {
+    try {
+      const accounts = await prisma.instagramAccount.findMany({ select: { shop: true } });
+      for (const { shop } of accounts) {
+        await freshenInstagramMedia(shop);
+      }
+    } catch (error) {
+      console.error("Instagram media refresher failed:", error);
+    }
+  };
+  state.__igMediaRefresher = setInterval(tick, REFRESHER_INTERVAL_MS);
+  state.__igMediaRefresher.unref?.();
+  setTimeout(tick, 60 * 1000).unref?.();
+}
+
 export async function syncInstagramPosts(shop: string) {
   const account = await getInstagramAccount(shop);
   if (!account) {
@@ -460,49 +588,36 @@ export async function syncInstagramPosts(shop: string) {
   });
   const autoShowNewPosts = feed?.autoShowNewPosts ?? true;
 
-  const media = await fetchAllInstagramMedia(account.accessToken);
-  const stats = await fetchInstagramProfileStats(account.accessToken);
-  const profilePictureUrl = await cacheProfilePicture(account.igUserId, stats?.profile_picture_url);
+  const accessToken = (await refreshAccessTokenIfNeeded(account)) ?? account.accessToken;
+  const media = await fetchAllInstagramMedia(accessToken);
+  const stats = await fetchInstagramProfileStats(accessToken);
   if (stats) profileRefreshedAt.set(shop, Date.now());
 
   await Promise.all(
     media.map(async (node) => {
-      const carouselChildren =
-        node.media_type === "CAROUSEL_ALBUM"
-          ? await fetchCarouselChildren(node.id, account.accessToken)
-          : null;
-
-      const [cachedMediaUrl, cachedThumbnailUrl, cachedChildren] =
-        await Promise.all([
-          cacheInstagramMedia(node.id, node.media_url, node.media_type),
-          cacheInstagramMedia(`${node.id}-thumb`, node.thumbnail_url, "IMAGE"),
-          carouselChildren
-            ? Promise.all(
-                carouselChildren.map(async (child, index) => ({
-                  media_type: child.media_type,
-                  media_url: await cacheInstagramMedia(
-                    `${node.id}-c${index}`,
-                    child.media_url,
-                    child.media_type,
-                  ),
-                  thumbnail_url: await cacheInstagramMedia(
-                    `${node.id}-c${index}-thumb`,
-                    child.thumbnail_url,
-                    "IMAGE",
-                  ),
-                })),
-              )
-            : null,
-        ]);
+      // Albums normally come with their children expanded; fetch them
+      // separately only when Instagram left them out.
+      let children: CarouselChild[] | null = null;
+      if (node.media_type === "CAROUSEL_ALBUM") {
+        children = node.children?.data?.length
+          ? node.children.data
+          : await fetchCarouselChildren(node.id, accessToken).catch(() => null);
+      }
 
       const data = {
         mediaType: node.media_type,
-        mediaUrl: cachedMediaUrl ?? node.media_url,
-        thumbnailUrl: cachedThumbnailUrl,
+        mediaUrl: node.media_url,
+        thumbnailUrl: node.thumbnail_url ?? null,
         permalink: node.permalink,
         caption: node.caption,
-        carouselChildren: cachedChildren
-          ? JSON.stringify(cachedChildren)
+        carouselChildren: children
+          ? JSON.stringify(
+              children.map((child) => ({
+                media_type: child.media_type,
+                media_url: child.media_url,
+                thumbnail_url: child.thumbnail_url ?? null,
+              })),
+            )
           : null,
         timestamp: new Date(node.timestamp),
         // Shown when a feed turns on "Show like and comment counts".
@@ -531,11 +646,11 @@ export async function syncInstagramPosts(shop: string) {
   await prisma.instagramAccount.update({
     where: { shop },
     data: {
-      accessToken: account.accessToken,
+      accessToken,
       ...(stats
         ? {
             username: stats.username || account.username,
-            profilePictureUrl: profilePictureUrl ?? account.profilePictureUrl,
+            profilePictureUrl: stats.profile_picture_url || account.profilePictureUrl,
             followersCount: stats.followers_count ?? account.followersCount,
             mediaCount: stats.media_count ?? account.mediaCount,
           }

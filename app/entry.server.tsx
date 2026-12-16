@@ -5,6 +5,10 @@ import { createReadableStreamFromReadable } from "@react-router/node";
 import { type EntryContext } from "react-router";
 import { isbot } from "isbot";
 import { addDocumentResponseHeaders } from "./shopify.server";
+import { startInstagramMediaRefresher } from "./instagram.server";
+
+// Keeps every shop's Instagram media URLs from expiring.
+startInstagramMediaRefresher();
 
 export const streamTimeout = 5000;
 

@@ -1,3 +1,4 @@
+import { DEVICE_SHARED_KEYS } from "./feed-settings";
 import prisma from "./db.server";
 import { resolveMediaUrl } from "./uploads.server";
 
@@ -298,17 +299,36 @@ export interface FeedBuilderInput extends FeedInput, Partial<FeedEditorInput> {
   name: string;
   status: string;
   onPostClick: string;
+  /** Phone values of the same settings (see DEVICE_SHARED_KEYS). */
+  mobileSettings?: Partial<FeedBuilderInput> | null;
 }
 
-/** Saves everything the feed builder edits, validating every field. */
-export async function saveFeedBuilder(shop: string, id: string, raw: Partial<FeedBuilderInput>) {
-  const feed = await getFeedById(shop, id);
-  if (!feed) return null;
-  return prisma.feed.update({
-    where: { id: feed.id },
-    data: {
-      name: String(raw.name ?? feed.name).trim().slice(0, 120) || feed.name,
-      status: pick(raw.status, FEED_STATUSES, "active"),
+export { DEVICE_SHARED_KEYS };
+
+function withoutSharedKeys<T extends Record<string, unknown>>(values: T) {
+  const copy: Record<string, unknown> = { ...values };
+  for (const key of DEVICE_SHARED_KEYS) delete copy[key];
+  return copy as Partial<T>;
+}
+
+/**
+ * The feed's phone settings as a complete, validated settings object, or
+ * null when the feed has none (phones then use the desktop settings).
+ */
+export function mobileFeedSettings<F extends { mobileSettings: string | null }>(feed: F): F | null {
+  if (!feed.mobileSettings) return null;
+  try {
+    const parsed = JSON.parse(feed.mobileSettings) as Partial<FeedBuilderInput>;
+    const clean = withoutSharedKeys(sanitizeBuilderFields({ ...(feed as object), ...parsed } as Partial<FeedBuilderInput>));
+    return { ...feed, ...clean };
+  } catch {
+    return null;
+  }
+}
+
+/** Validated values of every look setting the builder edits. */
+function sanitizeBuilderFields(raw: Partial<FeedBuilderInput>) {
+  return {
       layout: normalizeLayout(raw.layout),
       title: String(raw.title ?? "").slice(0, 200),
       showProfile: raw.showProfile === true,
@@ -353,6 +373,26 @@ export async function saveFeedBuilder(shop: string, id: string, raw: Partial<Fee
       overlayLogo: raw.overlayLogo !== false,
       overlayContent: raw.overlayContent === true,
       customCss: String(raw.customCss ?? "").slice(0, 20000),
+  };
+}
+
+/** Saves everything the feed builder edits, validating every field. */
+export async function saveFeedBuilder(shop: string, id: string, raw: Partial<FeedBuilderInput>) {
+  const feed = await getFeedById(shop, id);
+  if (!feed) return null;
+  const desktop = sanitizeBuilderFields(raw);
+  // Phone settings: the desktop values with the phone changes on top.
+  const mobile =
+    raw.mobileSettings && typeof raw.mobileSettings === "object"
+      ? withoutSharedKeys(sanitizeBuilderFields({ ...raw, ...raw.mobileSettings }))
+      : null;
+  return prisma.feed.update({
+    where: { id: feed.id },
+    data: {
+      name: String(raw.name ?? feed.name).trim().slice(0, 120) || feed.name,
+      status: pick(raw.status, FEED_STATUSES, "active"),
+      ...desktop,
+      mobileSettings: mobile ? JSON.stringify(mobile) : feed.mobileSettings,
     },
   });
 }

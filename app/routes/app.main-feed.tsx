@@ -10,6 +10,7 @@ import { authenticate } from "../shopify.server";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   getInstagramAccount,
+  ensureFreshInstagramMedia,
   getAllInstagramPosts,
   syncInstagramPosts,
   disconnectInstagramAccount,
@@ -83,7 +84,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
 
   const instagramAccount = await getInstagramAccount(session.shop);
-  const posts = instagramAccount ? await getAllInstagramPosts(session.shop) : [];
+  let posts = instagramAccount ? await getAllInstagramPosts(session.shop) : [];
+  // Renew Instagram's expiring media URLs (waits briefly only if some expired).
+  if (instagramAccount && (await ensureFreshInstagramMedia(session.shop, posts))) {
+    posts = await getAllInstagramPosts(session.shop);
+  }
   // ?feed=<id> selects which feed to edit; without it (old links, the
   // Instagram OAuth callback) the shop's default feed is edited.
   const requestedFeedId = new URL(request.url).searchParams.get("feed");

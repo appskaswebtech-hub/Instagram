@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import {
+  ensureFreshInstagramMedia,
   getInstagramAccount,
   getInstagramPosts,
   getInstagramStories,
@@ -8,7 +9,7 @@ import {
   refreshInstagramStories,
 } from "../instagram.server";
 import { getVisibleCustomMedia } from "../custom-media.server";
-import { getFeedByIdOrDefault } from "../feed.server";
+import { getFeedByIdOrDefault, mobileFeedSettings } from "../feed.server";
 import { resolveMediaUrl } from "../uploads.server";
 import { getYouTubeEmbedUrl, getYouTubeThumbnailUrl } from "../youtube";
 import { getCachedPlanHandle, getPostLimitForPlan } from "../plan-limits.server";
@@ -32,6 +33,8 @@ const DEFAULT_FEED = {
   colsMobile: 2,
 };
 
+type StoredFeed = NonNullable<Awaited<ReturnType<typeof getFeedByIdOrDefault>>>;
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.public.appProxy(request);
 
@@ -43,7 +46,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // one, including every block added before multi-feed support, get the
   // shop's default feed.
   const requestedFeedId = new URL(request.url).searchParams.get("feed");
-  const [customMedia, instagramPosts, feed, planHandle, account] = await Promise.all([
+  const [customMedia, firstPosts, feed, planHandle, account] = await Promise.all([
     getVisibleCustomMedia(session.shop),
     getInstagramPosts(session.shop),
     getFeedByIdOrDefault(session.shop, requestedFeedId),
@@ -51,10 +54,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     getInstagramAccount(session.shop),
   ]);
 
+  // Media is served from Instagram's CDN; renew its expiring URLs (waits
+  // briefly only if some have already expired).
+  let instagramPosts = firstPosts;
+  if (account && (await ensureFreshInstagramMedia(session.shop, firstPosts))) {
+    instagramPosts = await getInstagramPosts(session.shop);
+  }
+
   // Keep follower/post counts fresh in the background (at most every few hours).
   if (account) void refreshInstagramProfile(session.shop).catch(() => {});
   // Stories bar: keep the 24-hour stories fresh in the background.
-  const wantsStories = feed?.layout === "stories";
+  const wantsStories = feed?.layout === "stories" || feed?.mobileSettings?.includes('"layout":"stories"');
   if (account && wantsStories) void refreshInstagramStories(session.shop).catch(() => {});
   const stories = wantsStories ? await getInstagramStories(session.shop) : [];
 
@@ -62,6 +72,54 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return Response.json({ posts: [], locale: "en", feed: DEFAULT_FEED, paused: true });
   }
   const postLimit = getPostLimitForPlan(planHandle);
+  const mobileFeed = feed ? mobileFeedSettings(feed) : null;
+  // The settings the widget reads, for one device.
+  const storefrontFeed = (f: StoredFeed) => ({
+    postsToShow: f.postsToShow,
+    layout: f.layout,
+    title: f.title,
+    showProfile: f.showProfile,
+    onPostClick: f.onPostClick,
+    postSpacing: f.postSpacing,
+    aspectRatio: f.aspectRatio,
+    postsLimit: Math.min(postLimit, f.postsLimit),
+    postFit: f.postFit,
+    postShape: f.postShape,
+    cornerRadius: f.cornerRadius,
+    postSize: f.postSize,
+    rowsDesktop: f.rowsDesktop,
+    colsDesktop: f.colsDesktop,
+    rowsMobile: f.rowsMobile,
+    colsMobile: f.colsMobile,
+    showCounts: f.showCounts,
+    showCaption: f.showCaption,
+    showTitle: f.showTitle,
+    titleSize: f.titleSize,
+    titleWeight: f.titleWeight,
+    titleColor: f.titleColor,
+    titleAlign: f.titleAlign,
+    showSubtitle: f.showSubtitle,
+    subtitle: f.subtitle,
+    subtitleSize: f.subtitleSize,
+    subtitleColor: f.subtitleColor,
+    headingGap: f.headingGap,
+    postGap: f.postGap,
+    paddingTop: f.paddingTop,
+    paddingBottom: f.paddingBottom,
+    storiesColsDesktop: f.storiesColsDesktop,
+    storiesColsMobile: f.storiesColsMobile,
+    background: f.background,
+    bgColor: f.bgColor,
+    profileAvatar: f.profileAvatar,
+    profileName: f.profileName,
+    profileFollow: f.profileFollow,
+    profileFollowers: f.profileFollowers,
+    profilePosts: f.profilePosts,
+    videoPlay: f.videoPlay,
+    overlayLogo: f.overlayLogo,
+    overlayContent: f.overlayContent,
+    customCss: f.customCss,
+  });
 
   const posts = [
     ...customMedia.map((item) => {
@@ -123,8 +181,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }),
   ]
     .sort((a, b) => Number(b.pinned) - Number(a.pinned))
-    // The plan's limit, and the feed's own "Number of posts".
-    .slice(0, Math.min(postLimit, feed?.postsLimit ?? postLimit));
+    // The plan's limit, and the feed's own "Number of posts" (the larger of
+    // its desktop and phone values; the widget trims to the visitor's device).
+    .slice(
+      0,
+      Math.min(postLimit, Math.max(feed?.postsLimit ?? postLimit, mobileFeed?.postsLimit ?? 0)),
+    );
 
   const canTagProducts = canUseProductTagging(planHandle);
   const tagsByPostKey: Awaited<ReturnType<typeof getProductTagsForPosts>> =
@@ -190,51 +252,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           url: `https://www.instagram.com/${encodeURIComponent(account.username)}/`,
         }
       : null,
+    // Phones use the feed's mobile settings (the widget swaps them in).
     feed: feed
       ? {
-          postsToShow: feed.postsToShow,
-          layout: feed.layout,
-          title: feed.title,
-          showProfile: feed.showProfile,
-          onPostClick: feed.onPostClick,
-          postSpacing: feed.postSpacing,
-          aspectRatio: feed.aspectRatio,
-          postFit: feed.postFit,
-          postShape: feed.postShape,
-          cornerRadius: feed.cornerRadius,
-          postSize: feed.postSize,
-          rowsDesktop: feed.rowsDesktop,
-          colsDesktop: feed.colsDesktop,
-          rowsMobile: feed.rowsMobile,
-          colsMobile: feed.colsMobile,
-          showCounts: feed.showCounts,
-          showCaption: feed.showCaption,
-          showTitle: feed.showTitle,
-          titleSize: feed.titleSize,
-          titleWeight: feed.titleWeight,
-          titleColor: feed.titleColor,
-          titleAlign: feed.titleAlign,
-          showSubtitle: feed.showSubtitle,
-          subtitle: feed.subtitle,
-          subtitleSize: feed.subtitleSize,
-          subtitleColor: feed.subtitleColor,
-          headingGap: feed.headingGap,
-          postGap: feed.postGap,
-          paddingTop: feed.paddingTop,
-          paddingBottom: feed.paddingBottom,
-          storiesColsDesktop: feed.storiesColsDesktop,
-          storiesColsMobile: feed.storiesColsMobile,
-          background: feed.background,
-          bgColor: feed.bgColor,
-          profileAvatar: feed.profileAvatar,
-          profileName: feed.profileName,
-          profileFollow: feed.profileFollow,
-          profileFollowers: feed.profileFollowers,
-          profilePosts: feed.profilePosts,
-          videoPlay: feed.videoPlay,
-          overlayLogo: feed.overlayLogo,
-          overlayContent: feed.overlayContent,
-          customCss: feed.customCss,
+          ...storefrontFeed(feed),
+          mobile: mobileFeed ? storefrontFeed(mobileFeed) : null,
         }
       : DEFAULT_FEED,
   });

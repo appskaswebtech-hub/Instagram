@@ -182,6 +182,19 @@
 .segmentedInline {
   display: inline-flex;
 }
+/* Mobile/Desktop switch above the settings: stays visible while scrolling,
+   since columns, rows, post ratio and number of posts differ per device. */
+.deviceBar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  gap: 6px;
+  margin: -4px 0 0;
+  padding: 4px 0 10px;
+  background: #fff;
+  border-bottom: 1px solid #eee;
+}
 
 /* ---------- Sections ---------- */
 .section {

@@ -122,6 +122,7 @@ async function main() {
     ["Feed", "paddingBottom", "INTEGER NOT NULL DEFAULT 28"],
     ["Feed", "storiesColsDesktop", "INTEGER NOT NULL DEFAULT 6"],
     ["Feed", "storiesColsMobile", "INTEGER NOT NULL DEFAULT 5"],
+    ["Feed", "mobileSettings", "TEXT NULL"],
     ["Feed", "background", "VARCHAR(191) NOT NULL DEFAULT 'transparent'"],
     ["Feed", "bgColor", "VARCHAR(191) NOT NULL DEFAULT '#ffffff'"],
     ["Feed", "profileAvatar", "BOOLEAN NOT NULL DEFAULT true"],

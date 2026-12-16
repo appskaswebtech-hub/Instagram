@@ -11,8 +11,10 @@ import {
   type FeedBuilderInput,
 } from "../feed.server";
 import type { FeedEditorInput } from "../feed.server";
+import { DEVICE_SHARED_KEYS } from "../feed-settings";
 import {
   getAllInstagramPosts,
+  ensureFreshInstagramMedia,
   refreshInstagramProfile,
   getInstagramStories,
   setInstagramPostHidden,
@@ -114,10 +116,34 @@ type BuilderSettings = FeedEditorInput & Pick<
 >;
 
 type StoredFeed = Omit<BuilderSettings, "title" | "subtitle" | "customCss"> & {
+  mobileSettings: string | null;
   title: string | null;
   subtitle: string | null;
   customCss: string | null;
 };
+
+/** One full set of settings per device; see DEVICE_SHARED_KEYS. */
+type DeviceSettings = { desktop: BuilderSettings; mobile: BuilderSettings };
+
+function toDeviceSettings(feed: StoredFeed): DeviceSettings {
+  const desktop = toSettings(feed);
+  let mobile = desktop;
+  if (feed.mobileSettings) {
+    try {
+      mobile = { ...desktop, ...(JSON.parse(feed.mobileSettings) as Partial<BuilderSettings>) };
+    } catch {
+      // Unreadable: phones use the desktop settings.
+    }
+  }
+  return { desktop, mobile: copyShared(desktop, mobile) };
+}
+
+/** `target` with the device-independent settings taken from `source`. */
+function copyShared(source: BuilderSettings, target: BuilderSettings): BuilderSettings {
+  const next = { ...target } as Record<string, unknown>;
+  for (const key of DEVICE_SHARED_KEYS) next[key] = source[key as keyof BuilderSettings];
+  return next as unknown as BuilderSettings;
+}
 
 function toSettings(feed: StoredFeed): BuilderSettings {
   return {
@@ -183,13 +209,18 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   }
 
   const locale = await resolveLocale(shop, request);
-  const [account, igPosts, customMedia, planHandle, stories] = await Promise.all([
+  const [account, firstIgPosts, customMedia, planHandle, stories] = await Promise.all([
     refreshInstagramProfile(shop),
     getAllInstagramPosts(shop),
     getCustomMedia(shop),
     getCachedPlanHandle(shop),
     getInstagramStories(shop),
   ]);
+
+  const igPosts =
+    account && (await ensureFreshInstagramMedia(shop, firstIgPosts))
+      ? await getAllInstagramPosts(shop)
+      : firstIgPosts;
 
   // Same order as the storefront (proxy.posts): uploaded media, then
   // Instagram posts, pinned first.
@@ -249,7 +280,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 
   return {
     shop,
-    feed: { id: feed.id, isDefault: feed.isDefault, ...toSettings(feed) },
+    feed: { id: feed.id, isDefault: feed.isDefault, ...toSettings(feed), mobileSettings: feed.mobileSettings },
     justCreated: new URL(request.url).searchParams.get("created") === "1",
     instagramConnected: Boolean(account),
     canTagProducts: canUseProductTagging(planHandle),
@@ -504,24 +535,36 @@ export default function FeedBuilder() {
   const saveFetcher = useFetcher<typeof action>();
   const mediaFetcher = useFetcher<typeof action>();
 
-  const initial = useMemo(() => toSettings(feed), [feed]);
-  const [baseline, setBaseline] = useState<BuilderSettings>(initial);
-  const [settings, setSettings] = useState<BuilderSettings>(initial);
+  const initial = useMemo(() => toDeviceSettings(feed), [feed]);
+  const [baseline, setBaseline] = useState<DeviceSettings>(initial);
+  const [both, setBoth] = useState<DeviceSettings>(initial);
   const [step, setStep] = useState<Step>("setup");
   const [device, setDevice] = useState<Device>("mobile");
   const [mirrorMobile, setMirrorMobile] = useState(false);
+  // Every setting below is edited for the device picked in the Mobile /
+  // Desktop switch; switching shows that device's own values.
+  const settings = both[device];
+  const setSettings = (change: BuilderSettings | ((prev: BuilderSettings) => BuilderSettings)) =>
+    setBoth((prev) => {
+      const current = prev[device];
+      const next = typeof change === "function" ? change(current) : change;
+      const other = device === "mobile" ? "desktop" : "mobile";
+      // "Use mobile settings on desktop too": desktop follows every change.
+      const otherNext = device === "mobile" && mirrorMobile ? next : copyShared(next, prev[other]);
+      return { ...prev, [device]: next, [other]: otherNext } as DeviceSettings;
+    });
   const [mediaFilter, setMediaFilter] = useState<"all" | "shown" | "hidden">("all");
   const [taggingKey, setTaggingKey] = useState<string | null>(null);
   const [pageTemplate, setPageTemplate] = useState<string>("index");
   const afterSave = useRef<null | (() => void)>(null);
 
-  const dirty = JSON.stringify(settings) !== JSON.stringify(baseline);
+  const dirty = JSON.stringify(both) !== JSON.stringify(baseline);
   const saving = saveFetcher.state !== "idle";
 
   // A different feed (or a fresh load) replaces the editor state.
   useEffect(() => {
     setBaseline(initial);
-    setSettings(initial);
+    setBoth(initial);
   }, [feed.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -540,23 +583,19 @@ export default function FeedBuilder() {
 
   const update = <K extends keyof BuilderSettings>(key: K, value: BuilderSettings[K]) =>
     setSettings((prev) => {
-      const next = { ...prev, [key]: value };
-      if (mirrorMobile && (key === "colsMobile" || key === "rowsMobile")) {
-        next.colsDesktop = next.colsMobile;
-        next.rowsDesktop = next.rowsMobile;
-      }
-      return next;
+      return { ...prev, [key]: value };
     });
 
   const save = (then?: () => void) => {
-    const snapshot = settings;
+    const snapshot = both;
     afterSave.current = () => {
       setBaseline(snapshot);
       then?.();
     };
-    saveFetcher.submit({ intent: "save", payload: JSON.stringify(snapshot) }, { method: "POST" });
+    const payload = { ...snapshot.desktop, mobileSettings: snapshot.mobile };
+    saveFetcher.submit({ intent: "save", payload: JSON.stringify(payload) }, { method: "POST" });
   };
-  const discard = () => setSettings(baseline);
+  const discard = () => setBoth(baseline);
 
   // Switch layout and apply that layout's default heading (profile row or title).
   const chooseLayout = (layout: string) =>
@@ -582,7 +621,7 @@ export default function FeedBuilder() {
 
   const leave = () => {
     if (dirty && !window.confirm(t.unsavedLeave)) return;
-    setSettings(baseline);
+    setBoth(baseline);
     navigate("/app/feeds");
   };
 
@@ -838,8 +877,11 @@ export default function FeedBuilder() {
             {/* ---------------- Step 2: setup ---------------- */}
             {step === "setup" && (
               <>
-                <DeviceToggle />
-                {usesGrid && (
+                <div className={styles.deviceBar}>
+                  <DeviceToggle />
+                  <span className={styles.help}>{device === "mobile" ? t.editingMobile : t.editingDesktop}</span>
+                </div>
+                {device === "mobile" && (
                   <label className={styles.checkbox} style={{ marginTop: 12 }}>
                     <input
                       type="checkbox"
@@ -848,7 +890,7 @@ export default function FeedBuilder() {
                         const on = event.currentTarget.checked;
                         setMirrorMobile(on);
                         if (on) {
-                          setSettings((prev) => ({ ...prev, colsDesktop: prev.colsMobile, rowsDesktop: prev.rowsMobile }));
+                          setBoth((prev) => ({ ...prev, desktop: prev.mobile }));
                         }
                       }}
                     />

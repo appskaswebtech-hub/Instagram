@@ -8,7 +8,6 @@ import {
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
-import SupportChatWidget from "../components/SupportChatWidget";
 
 export const loader = async (_args: LoaderFunctionArgs) => {
   // Child routes authenticate their own loaders/actions. Authenticating here
@@ -79,10 +78,9 @@ export default function App() {
 
       </s-app-nav>
       {appBridgeReady ? (
-        <>
-          <Outlet />
-          <SupportChatWidget />
-        </>
+        // Support chat is switched off: its routes were removed in 614ba09.
+        // Restore them before rendering <SupportChatWidget /> here again.
+        <Outlet />
       ) : (
         <s-page>
           <s-spinner></s-spinner>
