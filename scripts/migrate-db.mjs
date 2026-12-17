@@ -167,6 +167,32 @@ async function main() {
     );
   }
 
+  // 2d. Product popup editor ("Product tagging posts"): one JSON row per shop.
+  if (!(await tableExists("PopupSettings"))) {
+    await run(
+      "create table PopupSettings",
+      `CREATE TABLE \`PopupSettings\` (
+        \`shop\` VARCHAR(191) NOT NULL,
+        \`settings\` TEXT NOT NULL,
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        PRIMARY KEY (\`shop\`)
+      ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+    );
+  }
+
+  // 2e. "Show posts on product pages" block settings: one JSON row per shop.
+  if (!(await tableExists("ProductPageSettings"))) {
+    await run(
+      "create table ProductPageSettings",
+      `CREATE TABLE \`ProductPageSettings\` (
+        \`shop\` VARCHAR(191) NOT NULL,
+        \`settings\` TEXT NOT NULL,
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        PRIMARY KEY (\`shop\`)
+      ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+    );
+  }
+
   // 3. Every shop's oldest feed becomes its default if it has none, so theme
   //    blocks that don't name a feed keep showing exactly what they show today.
   if (dryRun && !(await columnExists("Feed", "isDefault"))) {

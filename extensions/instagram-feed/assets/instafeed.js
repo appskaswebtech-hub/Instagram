@@ -19,11 +19,15 @@
     var spacingMap = { none: 0, small: 8, medium: 16, large: 24 };
     var sizeMap = { small: 80, medium: 140, large: 220, xlarge: 300 };
     var allPosts = [];
+    // Product popup editor settings ({ desktop, mobile }); null = default look.
+    var popupSettings = null;
 
     var STOREFRONT_I18N = {
       en: {
         adding: 'Adding...',
         added: 'Added!',
+        quantity: 'Quantity',
+        soldOut: 'Sold out',
         error: 'Error',
         shopNow: 'Shop now',
         shopCollection: 'Shop collection',
@@ -48,6 +52,8 @@
       de: {
         adding: 'Wird hinzugefügt...',
         added: 'Hinzugefügt!',
+        quantity: 'Menge',
+        soldOut: 'Ausverkauft',
         error: 'Fehler',
         shopNow: 'Jetzt einkaufen',
         shopCollection: 'Kollektion ansehen',
@@ -72,6 +78,8 @@
       es: {
         adding: 'Agregando...',
         added: '¡Agregado!',
+        quantity: 'Cantidad',
+        soldOut: 'Agotado',
         error: 'Error',
         shopNow: 'Comprar ahora',
         shopCollection: 'Ver colección',
@@ -96,6 +104,8 @@
       fr: {
         adding: 'Ajout...',
         added: 'Ajouté !',
+        quantity: 'Quantité',
+        soldOut: 'Épuisé',
         error: 'Erreur',
         shopNow: 'Acheter',
         shopCollection: 'Voir la collection',
@@ -120,6 +130,8 @@
       it: {
         adding: 'Aggiunta in corso...',
         added: 'Aggiunto!',
+        quantity: 'Quantità',
+        soldOut: 'Esaurito',
         error: 'Errore',
         shopNow: 'Acquista ora',
         shopCollection: 'Vedi collezione',
@@ -312,7 +324,7 @@
       }, 1600);
     }
 
-    function addToCart(variantId, button) {
+    function addToCart(variantId, button, quantity, onSuccess) {
       var originalText = button.textContent;
       button.textContent = ti.adding;
       button.disabled = true;
@@ -320,7 +332,7 @@
       fetch(routeRoot() + 'cart/add.js', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ items: [{ id: numericId, quantity: 1 }] }),
+        body: JSON.stringify({ items: [{ id: numericId, quantity: quantity || 1 }] }),
       })
         .then(function (res) {
           if (!res.ok) throw new Error('Add to cart failed');
@@ -328,6 +340,7 @@
         })
         .then(function (data) {
           flashButton(button, ti.added, 'is-success', originalText);
+          if (onSuccess) onSuccess();
           // Let themes that listen for these refresh their cart drawer/count.
           document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true }));
           document.dispatchEvent(new CustomEvent('instafeed:added-to-cart', { bubbles: true, detail: data }));
@@ -361,7 +374,39 @@
       return link;
     }
 
-    function buildProductCard(product) {
+    // Storefront product JSON (/products/<handle>.js): live prices, compare-at
+    // prices and variants. One request per product per page view.
+    var productJsonCache = {};
+    function fetchProductJson(handle) {
+      if (!productJsonCache[handle]) {
+        productJsonCache[handle] = fetch(routeRoot() + 'products/' + encodeURIComponent(handle) + '.js', {
+          headers: { Accept: 'application/json' },
+        }).then(function (res) {
+          if (!res.ok) throw new Error('Product not found');
+          return res.json();
+        });
+        productJsonCache[handle].catch(function () {
+          delete productJsonCache[handle];
+        });
+      }
+      return productJsonCache[handle];
+    }
+
+    function variantNumericId(variantId) {
+      return String(variantId || '').split('/').pop();
+    }
+
+    // Price text, plus the crossed-out compare-at price when on sale.
+    function fillPrice(node, variant, currencyCode, withCompare) {
+      node.textContent = formatMoney(variant.price / 100, currencyCode);
+      if (withCompare && variant.compare_at_price && variant.compare_at_price > variant.price) {
+        node.appendChild(document.createTextNode(' '));
+        node.appendChild(el('s', 'instafeed-card-compare', formatMoney(variant.compare_at_price / 100, currencyCode)));
+      }
+    }
+
+    // ps: the product popup editor's settings for this device (popup only).
+    function buildProductCard(product, ps) {
       var href = routeRoot() + 'products/' + encodeURIComponent(product.handle);
       var card = el('div', 'instafeed-card');
       card.appendChild(buildThumb(product.imageUrl, product.title, href));
@@ -372,25 +417,164 @@
       info.appendChild(title);
 
       var price = formatMoney(product.price, product.currencyCode);
-      if (price) info.appendChild(el('p', 'instafeed-card-price', price));
+      if (price && !(ps && ps.priceShow === false)) {
+        var priceNode = el('p', 'instafeed-card-price', price);
+        info.appendChild(priceNode);
+        if (ps && ps.priceDisplay === 'compare') {
+          fetchProductJson(product.handle)
+            .then(function (json) {
+              var id = Number(variantNumericId(product.variantId));
+              var variant = (json.variants || []).filter(function (v) { return v.id === id; })[0] || (json.variants || [])[0];
+              if (variant) fillPrice(priceNode, variant, product.currencyCode, true);
+            })
+            .catch(function () { /* keep the stored price */ });
+        }
+      }
 
       var actions = el('div', 'instafeed-card-actions');
-      if (product.variantId) {
-        var addBtn = el('button', 'instafeed-btn instafeed-btn-primary', ti.addToCart);
+      if (product.variantId && !(ps && ps.cartShow === false)) {
+        var addBtn = el('button', 'instafeed-btn instafeed-btn-primary', (ps && ps.cartText) || ti.addToCart);
         addBtn.type = 'button';
         addBtn.onclick = function (event) {
           event.stopPropagation();
-          addToCart(product.variantId, addBtn);
+          if (ps && ps.cartPopup) openCartPopup(product, ps, card, addBtn);
+          else addToCart(product.variantId, addBtn);
         };
         actions.appendChild(addBtn);
       }
-      var view = el('a', 'instafeed-btn', ti.view);
-      view.href = href;
-      actions.appendChild(view);
-      info.appendChild(actions);
+      if (!(ps && ps.viewShow === false)) {
+        var view = el('a', 'instafeed-btn', ti.view);
+        view.href = href;
+        actions.appendChild(view);
+      }
+      if (actions.children.length) info.appendChild(actions);
 
       card.appendChild(info);
       return card;
+    }
+
+    // "Add to cart popup": pick options and quantity, shown over the post popup.
+    function openCartPopup(product, ps, card, triggerBtn) {
+      var modal = card.closest('.instafeed-modal');
+      if (!modal) {
+        addToCart(product.variantId, triggerBtn);
+        return;
+      }
+      var originalText = triggerBtn.textContent;
+      triggerBtn.disabled = true;
+      fetchProductJson(product.handle)
+        .then(function (json) {
+          triggerBtn.disabled = false;
+          var variants = json.variants || [];
+          if (!variants.length) throw new Error('No variants');
+          var currentId = Number(variantNumericId(product.variantId));
+          var current = variants.filter(function (v) { return v.id === currentId && v.available; })[0] ||
+            variants.filter(function (v) { return v.available; })[0] || variants[0];
+
+          var panel = el('div', 'instafeed-cart-popup');
+          panel.setAttribute('role', 'dialog');
+          panel.setAttribute('aria-label', json.title || product.title);
+
+          var media = el('div', 'instafeed-cart-popup-media');
+          var img = el('img');
+          img.alt = json.title || product.title;
+          media.appendChild(img);
+          panel.appendChild(media);
+
+          var infoCol = el('div', 'instafeed-cart-popup-info');
+          infoCol.appendChild(el('p', 'instafeed-cart-popup-title', json.title || product.title));
+          var priceNode = el('p', 'instafeed-cart-popup-price');
+          infoCol.appendChild(priceNode);
+
+          // One select per option, unless it's the single "Default Title" variant.
+          var options = json.options || [];
+          var hasOptions = !(variants.length === 1 && options.length <= 1);
+          var selects = [];
+          if (hasOptions) {
+            options.forEach(function (option, index) {
+              var name = typeof option === 'string' ? option : option.name;
+              var values = typeof option === 'string'
+                ? variants.map(function (v) { return v.options[index]; }).filter(function (v, i, a) { return a.indexOf(v) === i; })
+                : option.values;
+              var label = el('label', 'instafeed-cart-popup-field');
+              label.appendChild(el('span', null, name));
+              var select = el('select');
+              values.forEach(function (value) {
+                var opt = el('option', null, value);
+                opt.value = value;
+                select.appendChild(opt);
+              });
+              select.value = current.options[index];
+              select.onchange = update;
+              selects.push(select);
+              label.appendChild(select);
+              infoCol.appendChild(label);
+            });
+          }
+
+          var qtyLabel = el('label', 'instafeed-cart-popup-field');
+          qtyLabel.appendChild(el('span', null, ti.quantity || 'Quantity'));
+          var qty = el('input', 'instafeed-cart-popup-qty');
+          qty.type = 'number';
+          qty.min = '1';
+          qty.value = '1';
+          qtyLabel.appendChild(qty);
+          infoCol.appendChild(qtyLabel);
+
+          var submit = el('button', 'instafeed-cart-popup-btn', ps.cartPopupText || ti.addToCart);
+          submit.type = 'button';
+          infoCol.appendChild(submit);
+          panel.appendChild(infoCol);
+
+          var closeBtn = iconButton('instafeed-cart-popup-close', ICONS.close, ti.close);
+          panel.appendChild(closeBtn);
+
+          function selectedVariant() {
+            if (!hasOptions) return variants[0];
+            var chosen = selects.map(function (sel) { return sel.value; });
+            return variants.filter(function (v) {
+              return chosen.every(function (value, i) { return v.options[i] === value; });
+            })[0] || null;
+          }
+          function update() {
+            var variant = selectedVariant();
+            var image = (variant && variant.featured_image && variant.featured_image.src) || json.featured_image || product.imageUrl;
+            if (image) img.src = String(image).indexOf('//') === 0 ? 'https:' + image : image;
+            media.classList.toggle('is-empty', !image);
+            if (variant) fillPrice(priceNode, variant, product.currencyCode, ps.priceDisplay === 'compare');
+            submit.disabled = !variant || !variant.available;
+            submit.textContent = !variant || !variant.available ? (ti.soldOut || 'Sold out') : (ps.cartPopupText || ti.addToCart);
+          }
+          function closePanel() {
+            document.removeEventListener('keydown', onKey, true);
+            panel.remove();
+            triggerBtn.focus({ preventScroll: true });
+          }
+          function onKey(event) {
+            if (event.key === 'Escape') {
+              event.stopPropagation();
+              closePanel();
+            }
+          }
+          closeBtn.onclick = closePanel;
+          document.addEventListener('keydown', onKey, true);
+          submit.onclick = function () {
+            var variant = selectedVariant();
+            if (!variant) return;
+            addToCart(variant.id, submit, Math.max(1, parseInt(qty.value, 10) || 1), function () {
+              setTimeout(closePanel, 900);
+            });
+          };
+
+          update();
+          modal.appendChild(panel);
+          submit.focus({ preventScroll: true });
+        })
+        .catch(function () {
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = originalText;
+          addToCart(product.variantId, triggerBtn);
+        });
     }
 
     function buildCollectionCard(collection) {
@@ -423,10 +607,10 @@
       return shoppableCount(post) > 0;
     }
 
-    function buildShopList(post) {
-      var list = el('div', 'instafeed-shop-list');
+    function buildShopList(post, ps) {
+      var list = el('div', 'instafeed-shop-list' + (ps && ps.layout === 'grid' ? ' instafeed-shop-list--grid' : ''));
       (post.products || []).forEach(function (product) {
-        list.appendChild(buildProductCard(product));
+        list.appendChild(buildProductCard(product, ps));
       });
       (post.collections || []).forEach(function (collection) {
         list.appendChild(buildCollectionCard(collection));
@@ -514,12 +698,55 @@
       return node;
     }
 
+    function currentPopupSettings() {
+      if (!popupSettings) return null;
+      var mobile = window.matchMedia('(max-width: 749px)').matches;
+      return (mobile && popupSettings.mobile) || popupSettings.desktop || null;
+    }
+
+    // Popup editor styles as CSS variables (read by .instafeed-popup--custom rules).
+    function applyPopupStyles(node, ps) {
+      node.classList.add('instafeed-popup--custom');
+      var px = function (n) { return (typeof n === 'number' ? n : 0) + 'px'; };
+      var vars = {
+        '--ifp-title-size': px(ps.titleSize),
+        '--ifp-title-weight': ps.titleWeight,
+        '--ifp-title-color': ps.titleColor,
+        '--ifp-card-bg': ps.cardBg,
+        '--ifp-card-border': ps.cardBorder,
+        '--ifp-card-radius': px(ps.cardRadius),
+        '--ifp-name-size': px(ps.nameSize),
+        '--ifp-name-weight': ps.nameWeight,
+        '--ifp-name-color': ps.nameColor,
+        '--ifp-price-size': px(ps.priceSize),
+        '--ifp-price-weight': ps.priceWeight,
+        '--ifp-price-color': ps.priceColor,
+        '--ifp-cart-size': px(ps.cartSize),
+        '--ifp-cart-weight': ps.cartWeight,
+        '--ifp-cart-radius': px(ps.cartRadius),
+        '--ifp-cart-color': ps.cartColor,
+        '--ifp-cart-bg': ps.cartBg,
+        '--ifp-cart-hover': ps.cartHover,
+        '--ifp-popup-size': px(ps.popupSize),
+        '--ifp-popup-weight': ps.popupWeight,
+        '--ifp-popup-radius': px(ps.popupRadius),
+        '--ifp-popup-color': ps.popupColor,
+        '--ifp-popup-bg': ps.popupBg,
+        '--ifp-popup-hover': ps.popupHover,
+      };
+      Object.keys(vars).forEach(function (key) {
+        if (vars[key] !== undefined && vars[key] !== null && vars[key] !== '') node.style.setProperty(key, String(vars[key]));
+      });
+    }
+
     function renderPopup(post, postIndex) {
       var previousOverflow = document.body.style.overflow;
       var previousFocus = document.activeElement;
       document.body.style.overflow = 'hidden';
 
       var overlay = el('div', 'instafeed-popup-overlay');
+      var ps = currentPopupSettings();
+      if (ps) applyPopupStyles(overlay, ps);
       var modal = el('div', 'instafeed-modal');
       modal.setAttribute('role', 'dialog');
       modal.setAttribute('aria-modal', 'true');
@@ -564,10 +791,13 @@
       var mediaCol = el('div', 'instafeed-modal-media');
       var slides = post.carouselChildren && post.carouselChildren.length
         ? post.carouselChildren
-        : [{ media_type: post.mediaType, media_url: post.mediaUrl }];
+        : [{ media_type: post.mediaType, media_url: post.mediaUrl, thumbnail_url: post.thumbnailUrl }];
       var slideIndex = 0;
-      var stage = el('div');
-      stage.style.cssText = 'width:100%;height:100%;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden;';
+      // Blurred copy of the photo behind it, so space around a photo that
+      // doesn't match the popup's shape is filled instead of black bars.
+      var backdrop = el('div', 'instafeed-modal-backdrop');
+      mediaCol.appendChild(backdrop);
+      var stage = el('div', 'instafeed-modal-stage');
       mediaCol.appendChild(stage);
       var dots = [];
 
@@ -576,6 +806,11 @@
         stage.innerHTML = '';
         var slide = slides[index];
         stage.appendChild(createMediaEl(slide.media_type, slide.media_url));
+        var backdropUrl = slide.media_type === 'IMAGE' || slide.media_type === 'CAROUSEL_ALBUM'
+          ? slide.media_url
+          : slide.media_type === 'VIDEO' ? (slide.thumbnail_url || (index === 0 ? post.thumbnailUrl : '')) : '';
+        backdrop.style.backgroundImage = backdropUrl ? 'url("' + String(backdropUrl).replace(/"/g, '%22') + '")' : '';
+        mediaCol.classList.toggle('has-backdrop', Boolean(backdropUrl));
         dots.forEach(function (dot, i) {
           dot.classList.toggle('is-active', i === index);
         });
@@ -625,11 +860,15 @@
 
       var body = el('div', 'instafeed-modal-body');
       if (isShoppable(post)) {
-        var heading = el('div', 'instafeed-shop-heading');
-        heading.appendChild(el('span', null, ti.shopTheLook));
-        heading.appendChild(el('span', 'instafeed-count', String(shoppableCount(post))));
-        body.appendChild(heading);
-        body.appendChild(buildShopList(post));
+        if (!(ps && ps.titleShow === false)) {
+          var heading = el('div', 'instafeed-shop-heading');
+          heading.appendChild(el('span', null, (ps && ps.titleText) || ti.shopTheLook));
+          if (!(ps && ps.titleCount === false)) {
+            heading.appendChild(el('span', 'instafeed-count', String(shoppableCount(post))));
+          }
+          body.appendChild(heading);
+        }
+        body.appendChild(buildShopList(post, ps));
       }
       if (post.caption) {
         var captionWrap = el('div');
@@ -904,11 +1143,14 @@
         if (feed.titleSize) title.style.fontSize = feed.titleSize + 'px';
         if (feed.titleWeight) title.style.fontWeight = FONT_WEIGHTS[feed.titleWeight] || 700;
         if (feed.titleColor) title.style.color = feed.titleColor;
+        if (feed.subtitleAlign) title.style.textAlign = feed.titleAlign || 'center';
         box.appendChild(title);
       }
       if (feed.showSubtitle && feed.subtitle) {
         var subtitle = el('p', 'instafeed-subtitle', feed.subtitle);
         if (feed.subtitleSize) subtitle.style.fontSize = feed.subtitleSize + 'px';
+        if (feed.subtitleWeight) subtitle.style.fontWeight = feed.subtitleWeight;
+        if (feed.subtitleAlign) subtitle.style.textAlign = feed.subtitleAlign;
         if (feed.subtitleColor) {
           subtitle.style.color = feed.subtitleColor;
           subtitle.style.opacity = '1';
@@ -1128,6 +1370,9 @@
         link.rel = 'noopener noreferrer';
         link.appendChild(media);
         wrapper.appendChild(link);
+      } else if (feed.onPostClick === 'none') {
+        wrapper.classList.add('instafeed-item--static');
+        wrapper.appendChild(media);
       } else {
         media.addEventListener('click', function () {
           renderPopup(post, postIndex);
@@ -1145,6 +1390,17 @@
             renderPopup(post, postIndex);
           };
           wrapper.appendChild(playBtn);
+          // The play icon only shows while the video is not playing
+          // (autoplay on scroll or hover hides it, pausing brings it back).
+          if (isVideo) {
+            var syncPlaying = function () {
+              wrapper.classList.toggle('instafeed-is-playing', !media.paused && !media.ended);
+            };
+            media.addEventListener('playing', syncPlaying);
+            media.addEventListener('pause', syncPlaying);
+            media.addEventListener('ended', syncPlaying);
+            media.addEventListener('emptied', syncPlaying);
+          }
         }
 
         if (isVideo && videoMode(feed) === 'hover') {
@@ -1191,6 +1447,9 @@
     // feeds existed) get the shop's default feed.
     var feedId = (root.getAttribute('data-feed-id') || '').trim();
     var postsUrl = '/apps/instafeed/posts' + (feedId ? '?feed=' + encodeURIComponent(feedId) : '');
+    // Product page block: the posts tagged with this product.
+    var productId = (root.getAttribute('data-product-id') || '').trim();
+    if (productId) postsUrl = '/apps/instafeed/product-posts?product=' + encodeURIComponent(productId);
 
     fetch(postsUrl)
       .then(function (res) { return res.json(); })
@@ -1212,6 +1471,7 @@
         // Floating feeds render only the bubble: no bordered box or title.
         root.classList.toggle('instafeed-is-floating', isFloating);
         allPosts = posts;
+        popupSettings = data.popup || null;
         ti = STOREFRONT_I18N[data.locale] || STOREFRONT_I18N.en;
 
         root.innerHTML = '';
@@ -1243,7 +1503,7 @@
         root.style.setProperty('--instafeed-radius', isCircle ? '9999px' : (feed.cornerRadius || 0) + 'px');
 
         if (posts.length === 0) {
-          if (isFloating) {
+          if (isFloating || productId) {
             root.style.display = 'none';
             return;
           }
@@ -1440,8 +1700,28 @@
             nextBtn.addEventListener('click', function () { step(1); });
             container.addEventListener('scroll', syncArrows, { passive: true });
             window.addEventListener('resize', syncArrows);
-            sliderWrap.appendChild(prevBtn);
-            sliderWrap.appendChild(nextBtn);
+            // "Arrows & dots" setting (product page block); feeds show both.
+            var nav = feed.sliderNav || 'both';
+            if (nav === 'both' || nav === 'arrows') {
+              sliderWrap.appendChild(prevBtn);
+              sliderWrap.appendChild(nextBtn);
+            }
+            if (feed.autoSlide) {
+              // Advance a page every few seconds; pause while hovered/touched.
+              var paused = false;
+              sliderWrap.addEventListener('mouseenter', function () { paused = true; });
+              sliderWrap.addEventListener('mouseleave', function () { paused = false; });
+              sliderWrap.addEventListener('touchstart', function () { paused = true; }, { passive: true });
+              sliderWrap.addEventListener('touchend', function () {
+                setTimeout(function () { paused = false; }, 4000);
+              }, { passive: true });
+              setInterval(function () {
+                if (paused || document.hidden || !container.isConnected) return;
+                var atEnd = container.scrollLeft + container.clientWidth >= container.scrollWidth - 2;
+                if (atEnd) container.scrollTo({ left: 0, behavior: 'smooth' });
+                else step(1);
+              }, Math.max(2, feed.autoSlideSeconds || 4) * 1000);
+            }
             // Page dots under the slider.
             var pageCount = Math.min(Math.ceil(shownCount / Math.max(1, cols)), 10);
             var dots = el('div', 'instafeed-page-dots');
@@ -1456,7 +1736,7 @@
                 dots.appendChild(dot);
               })(d);
             }
-            root.appendChild(dots);
+            if (nav === 'both' || nav === 'dots') root.appendChild(dots);
             var syncDots = function () {
               var max = Math.max(1, container.scrollWidth - container.clientWidth);
               var current = Math.round((container.scrollLeft / max) * (pageCount - 1));
@@ -1597,6 +1877,11 @@
         }
       })
       .catch(function () {
+        // Product pages stay clean: hide the block instead of an error line.
+        if (productId) {
+          root.style.display = 'none';
+          return;
+        }
         root.innerHTML = '<p>' + ti.unableToLoad + '</p>';
       });
   }

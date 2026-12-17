@@ -1,0 +1,884 @@
+/* "Product tagging posts" editor: element tree, live popup preview, settings. */
+
+.editor {
+  --border: #e6e1ea;
+  --muted: #6f6578;
+  --ink: #2f2637;
+  --purple: #7840b0;
+  --soft: #f6f1fb;
+  --select: #2c6ecb;
+  --brand-gradient: linear-gradient(115deg, #793bb4, #b92c81 65%, #c43c61);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 560px;
+  background: #f4f2f6;
+  color: var(--ink);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.editor,
+.editor * {
+  box-sizing: border-box;
+}
+.editor h1,
+.editor h2,
+.editor h3,
+.editor p {
+  margin: 0;
+}
+
+/* ---------- Top bar ---------- */
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+.pageTitle {
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.iconButton {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.iconButton:hover {
+  background: var(--soft);
+}
+.iconButtonActive {
+  background: #e8f0fc;
+  color: var(--select);
+}
+.iconButtonActive:hover {
+  background: #dbe7fa;
+}
+.deviceToggle {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f1eef4;
+}
+.deviceToggle button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.deviceToggle .deviceActive {
+  background: #fff;
+  color: var(--select);
+  box-shadow: 0 1px 3px rgba(47, 38, 55, 0.15);
+}
+.saveButton {
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--brand-gradient);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.saveButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---------- Three columns ---------- */
+.body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr) 300px;
+  gap: 8px;
+  padding: 8px;
+  min-height: 0;
+}
+.treePanel,
+.settingsPanel,
+.previewPanel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+/* ---------- Left: tree ---------- */
+.panelHeading {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+  font-weight: 650;
+}
+.treeScroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 8px 16px;
+}
+.groupLabel {
+  padding: 0 8px 6px;
+  font-weight: 600;
+}
+.groupHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.soonBadge {
+  margin-right: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--purple);
+  font-size: 11px;
+  font-weight: 600;
+}
+.tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.treeRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 34px;
+  padding-right: 6px;
+  border-radius: 9px;
+  color: var(--ink);
+}
+.treeRow:hover {
+  background: #f6f4f8;
+}
+.treeRowActive,
+.treeRowActive:hover {
+  background: var(--select);
+  color: #fff;
+}
+.treeRowOff .treeLabel {
+  opacity: 0.5;
+}
+.treeRowDisabled,
+.treeRowDisabled:hover {
+  background: none;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.chevron,
+.chevronSpacer {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.chevronClosed {
+  transform: rotate(-90deg);
+}
+.treeLabel {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.treeRowActive .treeLabel {
+  font-weight: 600;
+}
+.treeLabel span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.treeLabel svg {
+  flex: none;
+}
+.eyeButton {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.eyeButton:hover {
+  opacity: 1;
+  background: rgba(127, 127, 127, 0.15);
+}
+
+/* ---------- Right: settings ---------- */
+.settingsHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.settingsHeader h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settingsScroll {
+  flex: 1;
+  overflow-y: auto;
+}
+.emptyPanel {
+  margin: auto;
+  padding: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.section:last-child {
+  border-bottom: 0;
+}
+.sectionTitle {
+  font-size: 14px;
+  font-weight: 650;
+}
+.deviceNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.deviceNote + .section {
+  padding-top: 10px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.label {
+  font-weight: 500;
+}
+.help {
+  color: var(--muted);
+  font-size: 12px;
+}
+.textInput,
+.select {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #cfc8d6;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.textInput:focus,
+.select:focus,
+.colorBox:focus-within,
+.numberBox:focus-within {
+  outline: 2px solid var(--select);
+  outline-offset: -1px;
+}
+.sliderRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sliderRow input[type=range] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--ink);
+}
+.numberBox {
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: 72px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid #cfc8d6;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.numberBox input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+.numberBox input::-webkit-inner-spin-button {
+  display: none;
+}
+.colorBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px 0 6px;
+  border: 1px solid #cfc8d6;
+  border-radius: 9px;
+}
+.colorBox input[type=color] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 50%;
+  background: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+.colorBox input[type=color]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.colorBox input[type=color]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+.colorBox input[type=text] {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f1eef4;
+}
+.segmented button {
+  flex: 1;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.segmented .segmentActive {
+  background: #fff;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(47, 38, 55, 0.15);
+}
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.checkRow input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.switch {
+  flex: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #cfc8d6;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+.switchOn {
+  background: var(--ink);
+}
+.switchOn span {
+  transform: translateX(14px);
+}
+
+/* ---------- Middle: preview ---------- */
+.previewPanel {
+  padding: 16px;
+  overflow: auto;
+}
+.previewNote {
+  margin-top: 10px !important;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.browser {
+  flex: none;
+  width: 100%;
+  border: 1px solid #ddd;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #f0f0f0;
+}
+.browserMobile {
+  width: 390px;
+  max-width: 100%;
+  margin: 0 auto;
+  border-radius: 28px;
+  border-width: 6px;
+  border-color: #2f2637;
+}
+.browserBar {
+  display: flex;
+  gap: 6px;
+  padding: 10px 14px;
+  background: #f0f0f0;
+}
+.browserBar i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+.browserBar i:nth-child(2) {
+  background: #febc2e;
+}
+.browserBar i:nth-child(3) {
+  background: #28c840;
+}
+.browserMobile .browserBar {
+  display: none;
+}
+.pvOverlay {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  min-height: 460px;
+  background: #3a3a3a;
+  font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif;
+  color: #111;
+}
+.browserMobile .pvOverlay {
+  padding: 16px 12px;
+  min-height: 640px;
+}
+
+.pvModal {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 760px;
+  height: 420px;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.pvModalMobile {
+  flex-direction: column;
+  height: auto;
+  max-height: 600px;
+  border-radius: 18px;
+}
+.pvMedia {
+  flex: 0 0 50%;
+  display: grid;
+  background: #111;
+  overflow: hidden;
+}
+.pvModalMobile .pvMedia {
+  flex: none;
+  height: 240px;
+}
+.pvMedia img,
+.pvMedia .pvPhotoEmpty {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pvPhotoEmpty {
+  display: block;
+  background: linear-gradient(135deg, #f1e3f3, #e5d9f5);
+}
+.pvSide {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.pvHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #efefef;
+  font-size: 12px;
+}
+.pvAvatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--brand-gradient);
+}
+.pvBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 16px;
+}
+.pvStats {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 8px !important;
+  font-size: 11px;
+}
+.pvStats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pvCaption {
+  margin-bottom: 14px !important;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #333;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Popup content, styled by the settings (same rules as the storefront). */
+.pvTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px !important;
+  font-size: var(--p-title-size);
+  font-weight: var(--p-title-weight);
+  color: var(--p-title-color);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.pvCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+.pvRows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pvGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.pvCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--p-card-border);
+  border-radius: var(--p-card-radius);
+  background: var(--p-card-bg);
+}
+.pvGrid .pvCard {
+  flex-direction: column;
+  align-items: stretch;
+}
+.pvThumb {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.pvGrid .pvThumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.pvInfo {
+  flex: 1;
+  min-width: 0;
+}
+.pvName {
+  font-size: var(--p-name-size);
+  font-weight: var(--p-name-weight);
+  color: var(--p-name-color);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pvPrice {
+  margin-top: 2px !important;
+  font-size: var(--p-price-size);
+  font-weight: var(--p-price-weight);
+  color: var(--p-price-color);
+}
+.pvCompare {
+  margin-left: 6px;
+  font-size: 0.85em;
+  font-weight: 400;
+  opacity: 0.6;
+}
+.pvActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.pvGrid .pvActions > * {
+  flex: 1;
+}
+.pvCartButton,
+.pvViewButton,
+.pvPopupButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 12px;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+.pvCartButton {
+  border-radius: var(--p-cart-radius);
+  background: var(--p-cart-bg);
+  color: var(--p-cart-color);
+  font-size: var(--p-cart-size);
+  font-weight: var(--p-cart-weight);
+}
+.pvCartButton:hover {
+  background: var(--p-cart-hover);
+}
+.pvViewButton {
+  border: 1px solid #111;
+  border-radius: var(--p-cart-radius);
+  font-size: var(--p-cart-size);
+  font-weight: var(--p-cart-weight);
+}
+
+/* Add to cart popup preview */
+.pvCartPopup {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: #fff;
+  z-index: 2;
+}
+.pvModalMobile .pvCartPopup {
+  flex-direction: column;
+}
+.pvCartPopupMedia {
+  flex: 0 0 50%;
+  display: grid;
+  background: #f6f6f6;
+}
+.pvModalMobile .pvCartPopupMedia {
+  flex: 0 0 220px;
+}
+.pvCartPopupImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pvCartPopupInfo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+  font-size: 11px;
+}
+.pvCartPopupTitle {
+  font-size: 16px;
+  font-weight: 650;
+}
+.pvCartPopupPrice {
+  font-weight: 600;
+  margin-bottom: 6px !important;
+}
+.pvFieldLabel {
+  color: #666;
+  font-size: 10px;
+}
+.pvSelect,
+.pvQty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+.pvQty {
+  width: 70px;
+  margin-bottom: 8px;
+}
+.pvPopupButton {
+  height: 36px;
+  border-radius: var(--p-popup-radius);
+  background: var(--p-popup-bg);
+  color: var(--p-popup-color);
+  font-size: var(--p-popup-size);
+  font-weight: var(--p-popup-weight);
+}
+.pvPopupButton:hover {
+  background: var(--p-popup-hover);
+}
+
+/* Highlight + click-to-select */
+.pick {
+  position: relative;
+}
+.pickable {
+  cursor: pointer;
+}
+.pickable:hover {
+  outline: 1px dashed var(--select);
+  outline-offset: 2px;
+}
+.picked,
+.picked:hover {
+  outline: 2px solid var(--select);
+  outline-offset: 2px;
+}
+.pickLabel {
+  position: absolute;
+  left: -4px;
+  bottom: calc(100% + 3px);
+  z-index: 3;
+  padding: 2px 6px;
+  border-radius: 4px 4px 4px 0;
+  background: var(--select);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------- Narrow admin windows ---------- */
+@media (max-width: 1100px) {
+  .body {
+    grid-template-columns: 230px minmax(0, 1fr) 270px;
+  }
+}
+@media (max-width: 860px) {
+  .editor {
+    height: auto;
+  }
+  .body {
+    grid-template-columns: 1fr;
+  }
+  .treeScroll,
+  .settingsScroll {
+    max-height: none;
+  }
+  .previewPanel {
+    order: -1;
+  }
+}
+
+/* Shared controls added for the product page editor */
+.counter {
+  align-self: flex-end;
+  color: var(--muted);
+  font-size: 12px;
+}
+.switchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

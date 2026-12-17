@@ -1,0 +1,30 @@
+{% comment %}
+  Instagram posts tagged with the product being viewed. Styled in the app:
+  Home > "Show posts on product pages". Hidden when the product has no
+  tagged posts (unless the app is set to show the latest posts instead).
+{% endcomment %}
+<div
+  id="instafeed-{{ block.id }}"
+  class="instafeed-widget instafeed-product-posts"
+  data-product-id="{{ product.id }}"
+  {{ block.shopify_attributes }}
+></div>
+
+{%- assign instafeed_root_id = 'instafeed-' | append: block.id -%}
+{% render 'instafeed-widget', root_id: instafeed_root_id %}
+
+{% schema %}
+{
+  "name": "Instagram product posts",
+  "target": "section",
+  "enabled_on": {
+    "templates": ["product"]
+  },
+  "settings": [
+    {
+      "type": "paragraph",
+      "content": "Shows the Instagram posts tagged with this product. Change the design in the InstaGallery app: Home > Show posts on product pages."
+    }
+  ]
+}
+{% endschema %}

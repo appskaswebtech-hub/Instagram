@@ -1004,6 +1004,15 @@
   border-radius: 50%;
   transform: translate(-50%, -50%);
 }
+.instafeed-play-btn {
+  opacity: 1;
+  transition: background 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+}
+/* Hidden while the tile's video is playing. */
+.instafeed-is-playing .instafeed-play-btn {
+  opacity: 0;
+  pointer-events: none;
+}
 .instafeed-play-btn:hover {
   background: rgba(0, 0, 0, 0.65);
   transform: translate(-50%, -50%) scale(1.08);
@@ -1069,6 +1078,39 @@
   align-items: center;
   justify-content: center;
 }
+.instafeed-modal-media {
+  overflow: hidden;
+}
+/* Blurred, slightly dimmed copy of the photo filling the space around it. */
+.instafeed-modal-backdrop {
+  position: absolute;
+  inset: -40px;
+  background-position: center;
+  background-size: cover;
+  filter: blur(36px) saturate(1.25) brightness(0.8);
+  transform: scale(1.1);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.instafeed-modal-media.has-backdrop .instafeed-modal-backdrop {
+  opacity: 1;
+}
+.instafeed-modal-stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.instafeed-modal-media.has-backdrop .instafeed-modal-stage img,
+.instafeed-modal-media.has-backdrop .instafeed-modal-stage video {
+  filter: drop-shadow(0 12px 32px rgba(0, 0, 0, 0.35));
+}
 .instafeed-modal-media img,
 .instafeed-modal-media video {
   display: block;
@@ -1111,6 +1153,21 @@
 }
 .instafeed-slide-prev { left: 12px; }
 .instafeed-slide-next { right: 12px; }
+/* Phones: smaller feed arrows near the edges so they cover less of the
+   (small) posts. Popup arrows are outside .instafeed-widget, unchanged. */
+@media screen and (max-width: 749px) {
+  .instafeed-widget .instafeed-slide-btn {
+    width: 28px;
+    height: 28px;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.22);
+  }
+  .instafeed-widget .instafeed-slide-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+  .instafeed-widget .instafeed-slide-prev { left: 4px; }
+  .instafeed-widget .instafeed-slide-next { right: 4px; }
+}
 .instafeed-dots {
   position: absolute;
   left: 0;
@@ -1268,26 +1325,29 @@
 .instafeed-popup-post-nav-next { right: 16px; }
 
 @media screen and (max-width: 749px) {
+  /* Phones: a centred card with space around it (not a bottom sheet). */
   .instafeed-popup-overlay {
-    padding: 0;
-    align-items: flex-end;
+    padding: 16px;
+    align-items: center;
   }
   .instafeed-modal {
     flex-direction: column;
     width: 100%;
+    max-width: 480px;
     height: auto;
-    max-height: 94vh;
-    border-radius: 18px 18px 0 0;
-    animation: instafeed-sheet 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    border-radius: 18px;
+    animation: instafeed-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .instafeed-modal-media {
     flex: none;
     width: 100%;
-    height: 48vh;
+    height: min(56vh, 100vw);
   }
   .instafeed-modal-media img,
   .instafeed-modal-media video {
-    max-height: 48vh;
+    max-height: 100%;
   }
   .instafeed-modal-side {
     flex: 1;
@@ -1510,3 +1570,197 @@
   font-size: 11px;
 }
 .instafeed-shop-badge[hidden] { display: none; }
+
+/* ---------- Product popup editor (only when the shop saved settings) ---------- */
+.instafeed-popup--custom .instafeed-shop-heading {
+  font-size: var(--ifp-title-size, 12px);
+  font-weight: var(--ifp-title-weight, 700);
+  color: var(--ifp-title-color, #111);
+}
+.instafeed-popup--custom .instafeed-card {
+  background: var(--ifp-card-bg, #fff);
+  border-color: var(--ifp-card-border, #ececec);
+  border-radius: var(--ifp-card-radius, 12px);
+}
+.instafeed-popup--custom .instafeed-card-title {
+  font-size: var(--ifp-name-size, 14px);
+  font-weight: var(--ifp-name-weight, 600);
+  color: var(--ifp-name-color, #111);
+}
+.instafeed-popup--custom .instafeed-card-price {
+  font-size: var(--ifp-price-size, 13px);
+  font-weight: var(--ifp-price-weight, 400);
+  color: var(--ifp-price-color, #555);
+}
+.instafeed-card-compare {
+  margin-left: 4px;
+  font-size: 0.85em;
+  font-weight: 400;
+  opacity: 0.6;
+}
+.instafeed-popup--custom .instafeed-card .instafeed-btn {
+  border-radius: var(--ifp-cart-radius, 16px);
+  font-size: var(--ifp-cart-size, 12px);
+  font-weight: var(--ifp-cart-weight, 600);
+}
+.instafeed-popup--custom .instafeed-card .instafeed-btn-primary {
+  background: var(--ifp-cart-bg, #111);
+  border-color: var(--ifp-cart-bg, #111);
+  color: var(--ifp-cart-color, #fff);
+}
+.instafeed-popup--custom .instafeed-card .instafeed-btn-primary:hover {
+  background: var(--ifp-cart-hover, #333);
+  border-color: var(--ifp-cart-hover, #333);
+}
+
+/* Grid cards: two per row, photo on top. */
+.instafeed-shop-list--grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.instafeed-shop-list--grid .instafeed-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.instafeed-shop-list--grid .instafeed-card > a {
+  display: block;
+}
+.instafeed-shop-list--grid .instafeed-card-thumb {
+  width: 100%;
+  height: auto;
+}
+.instafeed-shop-list--grid .instafeed-card-actions .instafeed-btn {
+  flex: 1;
+  padding: 0 8px;
+}
+
+/* Add to cart popup: options + quantity, over the post popup. */
+.instafeed-cart-popup {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  background: #fff;
+  animation: instafeed-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.instafeed-cart-popup-media {
+  flex: 0 0 55%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f6f6f6;
+  overflow: hidden;
+}
+.instafeed-cart-popup-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.instafeed-cart-popup-media.is-empty img {
+  display: none;
+}
+.instafeed-cart-popup-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 48px 28px 28px;
+  overflow-y: auto;
+}
+.instafeed-cart-popup-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.instafeed-cart-popup-price {
+  margin: -4px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.instafeed-cart-popup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: #666;
+}
+.instafeed-cart-popup-field select,
+.instafeed-cart-popup-qty {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-size: 14px;
+}
+.instafeed-cart-popup-qty {
+  width: 96px;
+}
+.instafeed-cart-popup-btn {
+  height: 46px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: var(--ifp-popup-radius, 8px);
+  background: var(--ifp-popup-bg, #111);
+  color: var(--ifp-popup-color, #fff);
+  font: inherit;
+  font-size: var(--ifp-popup-size, 13px);
+  font-weight: var(--ifp-popup-weight, 600);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.instafeed-cart-popup-btn:hover:not([disabled]) {
+  background: var(--ifp-popup-hover, #333);
+}
+.instafeed-cart-popup-btn[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+.instafeed-cart-popup-btn.is-success {
+  background: #1a7f37;
+}
+.instafeed-cart-popup-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.06);
+  color: #111;
+  cursor: pointer;
+}
+.instafeed-cart-popup-close svg {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 749px) {
+  .instafeed-cart-popup {
+    flex-direction: column;
+  }
+  .instafeed-cart-popup-media {
+    flex: 0 0 42%;
+  }
+  .instafeed-cart-popup-info {
+    padding: 18px;
+    gap: 10px;
+  }
+  .instafeed-cart-popup-title {
+    font-size: 17px;
+  }
+}
+
+/* "On clicking a post: do nothing" (product page block). */
+.instafeed-item--static img,
+.instafeed-item--static video {
+  cursor: default;
+}

@@ -593,3 +593,214 @@
     display: none;
   }
 }
+
+/* ---------- Grow sales (dashboard feature cards) ---------- */
+.growSection {
+  margin-top: 24px;
+}
+.growHeading {
+  margin-bottom: 12px !important;
+}
+.growGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.growCard {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 6px 22px rgba(81, 45, 116, 0.06);
+}
+.growBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.growBody h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.growBody p {
+  color: var(--muted);
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+
+/* Mockup illustrations */
+.mockFrame {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 8px;
+  width: 210px;
+  height: 145px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 6px;
+  color: var(--muted);
+}
+.mockFrameColumn {
+  flex-direction: column;
+  gap: 5px;
+}
+.mockProductRow {
+  display: flex;
+  gap: 8px;
+  height: 58px;
+}
+.mockProductImage {
+  flex: 0 0 72px;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  border-radius: 6px;
+  color: #d8cde3;
+}
+.mockProductImage svg {
+  width: 26px;
+  height: 26px;
+}
+.mockProductInfo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.mockLine {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: #ece6f1;
+}
+.mockLabel {
+  margin-top: 4px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.mockTagged {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 44px;
+}
+.mockTagged .mockPhoto {
+  height: 34px;
+}
+.mockCartButton {
+  margin-top: auto;
+  width: 78px;
+  padding: 3px 0;
+  border-radius: 3px;
+  background: var(--brand-gradient);
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+}
+.mockSwatches {
+  display: flex;
+  gap: 2px;
+}
+.mockSwatches i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.mockPhoto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.mockPhotoEmpty {
+  background: linear-gradient(135deg, #f1e3f3, #e5d9f5);
+}
+.mockPopup {
+  position: absolute;
+  right: 8px;
+  top: 22px;
+  width: 52px;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 5px;
+  box-shadow: 0 4px 14px rgba(51, 40, 62, 0.25);
+  overflow: hidden;
+}
+.mockPopup .mockPhoto {
+  height: 48px;
+  border-radius: 0;
+}
+.mockPopupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+}
+.mockStars {
+  color: #f5b83d;
+  font-size: 6px;
+  letter-spacing: -1px;
+}
+.mockMiniButton {
+  padding: 2px 0;
+  border-radius: 2px;
+  background: var(--ink);
+  color: #fff;
+  text-align: center;
+  font-size: 5px;
+}
+.mockFollow {
+  text-align: center;
+  font-weight: 600;
+  color: var(--ink);
+}
+.mockPostRow {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  min-height: 0;
+}
+.mockDots {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.mockDots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ddd3e6;
+}
+.mockDots .mockDotActive {
+  background: var(--purple);
+}
+
+@media (max-width: 900px) {
+  .growGrid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .growCard {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mockFrame {
+    width: 100%;
+  }
+}

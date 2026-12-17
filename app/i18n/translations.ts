@@ -1,5 +1,7 @@
 import type { Locale } from "./locales";
 import { feedsTranslations } from "./translations-feeds";
+import { popupTranslations } from "./translations-popup";
+import { productPageTranslations } from "./translations-product-page";
 
 // Nested dictionaries, one namespace per page/area. Add namespaces here as
 // more pages are translated - en must always have every key; other locales
@@ -1479,4 +1481,10 @@ export const translations: Record<Locale, Record<string, any>> = {
 // own file to keep this one manageable.
 for (const locale of Object.keys(feedsTranslations) as Locale[]) {
   Object.assign(translations[locale], feedsTranslations[locale]);
+}
+for (const locale of Object.keys(popupTranslations) as Locale[]) {
+  Object.assign(translations[locale], popupTranslations[locale]);
+}
+for (const locale of Object.keys(productPageTranslations) as Locale[]) {
+  Object.assign(translations[locale], productPageTranslations[locale]);
 }

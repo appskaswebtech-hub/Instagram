@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { Link, useFetcher, useLoaderData } from "react-router";
+import { Link, useFetcher, useLoaderData, useNavigate } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import {
@@ -12,6 +12,7 @@ import { getDictionary, resolveLocale } from "../i18n/resolve.server";
 import { interpolate } from "../i18n/format";
 import FeedsTable from "../components/FeedsTable";
 import PageFooter from "../components/PageFooter";
+import GrowFeatures from "../components/GrowFeatures";
 import styles from "../styles/feeds.module.css";
 import feedsStyles from "../styles/feeds.module.css?inline";
 
@@ -151,6 +152,7 @@ export default function Dashboard() {
     tm,
   } = useLoaderData<typeof loader>();
   const shopify = useAppBridge();
+  const navigate = useNavigate();
   const disconnectFetcher = useFetcher<typeof action>();
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const disconnecting = disconnectFetcher.state !== "idle";
@@ -426,6 +428,21 @@ export default function Dashboard() {
             </div>
           )}
         </section>
+
+        {/* ---------- Grow sales: product-page features ---------- */}
+        <GrowFeatures
+          t={{
+            growHeading: t.growHeading,
+            featureTaggingTitle: t.featureTaggingTitle,
+            featureTaggingBody: t.featureTaggingBody,
+            featureProductPagesTitle: t.featureProductPagesTitle,
+            featureProductPagesBody: t.featureProductPagesBody,
+            featureSetUpButton: t.featureSetUpButton,
+          }}
+          images={images}
+          onSetUpTagging={() => navigate("/app/product-tagging")}
+          onSetUpProductPages={() => navigate("/app/product-page-posts")}
+        />
 
         <PageFooter text={tc.footerRights} />
       </div>

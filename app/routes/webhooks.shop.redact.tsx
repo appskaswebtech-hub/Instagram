@@ -1,6 +1,8 @@
 import type { ActionFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import prisma from "../db.server";
+import { deletePopupSettings } from "../popup-settings.server";
+import { deleteProductPageSettings } from "../product-page-settings.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, topic } = await authenticate.webhook(request);
@@ -9,6 +11,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   await prisma.instagramPost.deleteMany({ where: { shop } });
   await prisma.instagramAccount.deleteMany({ where: { shop } });
+  await deletePopupSettings(shop);
+  await deleteProductPageSettings(shop);
 
   return new Response();
 };
