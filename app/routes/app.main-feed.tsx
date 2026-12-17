@@ -82,6 +82,9 @@ const DEFAULT_FEED: FeedInput = {
   colsMobile: 2,
 };
 
+/** Synced posts shown per page in the posts manager. */
+const POSTS_PER_PAGE = 6;
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
 
@@ -329,6 +332,7 @@ export default function Index() {
   const [postFilter, setPostFilter] = useState<"all" | "shown" | "hidden">(
     "all",
   );
+  const [postPage, setPostPage] = useState(1);
   const [selectedPostIds, setSelectedPostIds] = useState<Set<string>>(
     new Set(),
   );
@@ -489,12 +493,20 @@ export default function Index() {
     fetcher.submit(formData, { method: "POST" });
   };
 
-  const visiblePosts = orderedPosts.filter((post) =>
+  const filteredPosts = orderedPosts.filter((post) =>
     postFilter === "shown"
       ? !post.hidden
       : postFilter === "hidden"
         ? post.hidden
         : true,
+  );
+  // 6 posts per page; the page is kept in range when posts are hidden,
+  // filtered or removed by a sync.
+  const pageCount = Math.max(1, Math.ceil(filteredPosts.length / POSTS_PER_PAGE));
+  const currentPage = Math.min(postPage, pageCount);
+  const visiblePosts = filteredPosts.slice(
+    (currentPage - 1) * POSTS_PER_PAGE,
+    currentPage * POSTS_PER_PAGE,
   );
 
   return (
@@ -1029,7 +1041,10 @@ export default function Index() {
                           ? styles.filterTabActive
                           : styles.filterTab
                       }
-                      onClick={() => setPostFilter(value)}
+                      onClick={() => {
+                        setPostFilter(value);
+                        setPostPage(1);
+                      }}
                     >
                       {label}
                     </button>
@@ -1210,6 +1225,40 @@ export default function Index() {
                     );
                   })}
                 </div>
+
+                {pageCount > 1 && (
+                  <nav className={styles.pagination} aria-label={t.paginationLabel}>
+                    <button
+                      type="button"
+                      className={styles.pageButton}
+                      disabled={currentPage <= 1}
+                      onClick={() => setPostPage(currentPage - 1)}
+                      aria-label={t.previousPage}
+                    >
+                      <s-icon type="chevron-left" size="small" />
+                    </button>
+                    {Array.from({ length: pageCount }, (_, i) => i + 1).map((page) => (
+                      <button
+                        key={page}
+                        type="button"
+                        className={page === currentPage ? styles.pageButtonActive : styles.pageButton}
+                        aria-current={page === currentPage ? "page" : undefined}
+                        onClick={() => setPostPage(page)}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className={styles.pageButton}
+                      disabled={currentPage >= pageCount}
+                      onClick={() => setPostPage(currentPage + 1)}
+                      aria-label={t.nextPage}
+                    >
+                      <s-icon type="chevron-right" size="small" />
+                    </button>
+                  </nav>
+                )}
               </>
             ) : (
               <div className={styles.emptyState}>

@@ -808,6 +808,44 @@
   border: 1px solid currentColor;
 }
 
+/* Pages of 6 posts under the synced posts grid. */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 24px 20px;
+}
+.pageButton,
+.pageButtonActive {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pageButton:hover:not(:disabled) {
+  background: #f6f6f7;
+}
+.pageButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.pageButtonActive {
+  border-color: #9654c9;
+  background: linear-gradient(115deg, #793bb4, #b92c81 65%, #c43c61);
+  color: #fff;
+}
 .filterTabs {
   display: flex;
   align-items: center;
