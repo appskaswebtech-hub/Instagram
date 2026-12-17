@@ -664,7 +664,6 @@ export default function FeedPreview({
                   gap,
                   alignItems: "start",
                   width: `${(clCols / 6) * 100}%`,
-                  maxWidth: `calc(${clCols} * 170px + ${(clCols - 1) * gap}px)`,
                 }}
               >
                 {page.map((post, i) =>

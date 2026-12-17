@@ -203,8 +203,9 @@
   grid-template-columns: repeat(var(--cl-cols, 6), minmax(0, 1fr));
   gap: var(--instafeed-gap);
   align-items: start;
+  /* Full feed width like the other layouts (a page with fewer posts uses
+     4 of 6 columns' width, centred). */
   width: calc(var(--cl-cols, 6) / 6 * 100%);
-  max-width: calc(var(--cl-cols, 6) * 170px + (var(--cl-cols, 6) - 1) * var(--instafeed-gap));
 }
 .instafeed-collage-page .instafeed-item {
   border-radius: var(--instafeed-radius);
