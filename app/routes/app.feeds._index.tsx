@@ -12,15 +12,17 @@ import {
 import { getDictionary, resolveLocale } from "../i18n/resolve.server";
 import FeedsTable from "../components/FeedsTable";
 import PageFooter from "../components/PageFooter";
+import { getCachedPlanHandle } from "../plan-limits.server";
 import styles from "../styles/feeds.module.css";
 import feedsStyles from "../styles/feeds.module.css?inline";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
   const locale = await resolveLocale(session.shop, request);
-  const [feeds, images] = await Promise.all([
+  const [feeds, images, plan] = await Promise.all([
     listFeeds(session.shop),
     getPreviewImages(session.shop),
+    getCachedPlanHandle(session.shop),
   ]);
 
   return {
@@ -35,6 +37,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     t: getDictionary(locale, "feeds"),
     tl: getDictionary(locale, "layouts"),
     tc: getDictionary(locale, "common"),
+    tp: getDictionary(locale, "plans"),
+    plan,
   };
 };
 
@@ -69,7 +73,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function FeedsPage() {
-  const { feeds, images, t, tl, tc } = useLoaderData<typeof loader>();
+  const { feeds, images, t, tl, tc, tp, plan } = useLoaderData<typeof loader>();
 
   return (
     <s-page heading={t.pageTitle} inlineSize="large">
@@ -88,7 +92,7 @@ export default function FeedsPage() {
 
         <div className={styles.card}>
           {feeds.length > 0 ? (
-            <FeedsTable feeds={feeds} t={t} tl={tl} images={images} />
+            <FeedsTable feeds={feeds} t={t} tl={tl} images={images} plan={plan} tp={tp} />
           ) : (
             <div className={styles.emptyState}>
               <h2>{t.emptyHeading}</h2>

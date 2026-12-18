@@ -30,6 +30,11 @@ import {
   TextField,
   WeightField,
 } from "../components/EditorControls";
+import PlanBadge from "../components/PlanBadge";
+import UpgradeModal, { type UpgradePrompt } from "../components/UpgradeModal";
+import { getCachedPlanHandle } from "../plan-limits.server";
+import { canUseLayout, canUseProFeatures, normalizePlan } from "../plans";
+import { interpolate } from "../i18n/format";
 import styles from "../styles/product-popup.module.css";
 import popupStyles from "../styles/product-popup.module.css?inline";
 import pageStyles from "../styles/product-page.module.css";
@@ -53,7 +58,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const shop = session.shop;
   const locale = await resolveLocale(shop, request);
 
-  const [saved, tags, latestRaw, shopName] = await Promise.all([
+  const [saved, tags, latestRaw, shopName, planHandle] = await Promise.all([
     getProductPageSettings(shop),
     prisma.productTag.findMany({
       where: { shop, kind: "product" },
@@ -72,6 +77,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       .then((res) => res.json())
       .then((json) => (json.data?.shop?.name as string | undefined) ?? null)
       .catch(() => null),
+    getCachedPlanHandle(shop),
   ]);
 
   // Posts behind the tags (Instagram posts and uploaded media).
@@ -138,6 +144,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     shopName: shopName ?? shop.replace(".myshopify.com", ""),
     addBlockUrl: `https://${shop}/admin/themes/current/editor?${addBlockParams.toString()}`,
     t: getDictionary(locale, "productPage"),
+    tp: getDictionary(locale, "plans"),
+    plan: normalizePlan(planHandle),
+    pro: canUseProFeatures(planHandle),
   };
 };
 
@@ -145,6 +154,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request);
   const form = await request.formData();
   if (form.get("intent") !== "save") return { ok: false as const };
+  // Pro feature: other plans can open and preview the editor, not publish.
+  if (!canUseProFeatures(await getCachedPlanHandle(session.shop))) {
+    return { ok: false as const, locked: true as const };
+  }
   try {
     const settings = await saveProductPageSettings(session.shop, JSON.parse(String(form.get("settings") ?? "{}")));
     return { ok: true as const, settings };
@@ -210,7 +223,7 @@ const LABEL: Record<NodeId, string> = Object.fromEntries(TREE.map((n) => [n.id, 
 
 export default function ProductPagePostsEditor() {
   const data = useLoaderData<typeof loader>();
-  const { t } = data;
+  const { t, tp } = data;
   const shopify = useAppBridge();
   const navigate = useNavigate();
   const fetcher = useFetcher<typeof action>();
@@ -220,6 +233,7 @@ export default function ProductPagePostsEditor() {
   const [device, setDevice] = useState<Device>("desktop");
   const [selected, setSelected] = useState<NodeId | null>("block");
   const [selectMode, setSelectMode] = useState(true);
+  const [upgrade, setUpgrade] = useState<UpgradePrompt>(null);
   const [collapsed, setCollapsed] = useState<Set<NodeId>>(new Set());
   const [productId, setProductId] = useState<string>(data.products[0]?.id ?? "");
 
@@ -243,6 +257,8 @@ export default function ProductPagePostsEditor() {
       setBaseline(fetcher.data.settings);
       setBoth(fetcher.data.settings);
       shopify.toast.show(t.saved);
+    } else if ("locked" in fetcher.data) {
+      shopify.toast.show(tp.proSaveLocked, { isError: true });
     } else {
       shopify.toast.show(t.saveFailed, { isError: true });
     }
@@ -281,6 +297,16 @@ export default function ProductPagePostsEditor() {
     ["center", t.center],
     ["right", t.right],
   ];
+
+  // Slider needs Basic: on Free it asks to open Billing instead.
+  const sliderLocked = !canUseLayout("slider", data.plan);
+  const chooseLayout = (layout: "slider" | "grid") => {
+    if (layout === "slider" && sliderLocked) {
+      setUpgrade({ layout: t.slider, plan: "basic" });
+      return;
+    }
+    set("layout", layout);
+  };
 
   const textPanel = (prefix: "heading" | "subheading") => (
     <>
@@ -364,8 +390,28 @@ export default function ProductPagePostsEditor() {
           <>
             {deviceNote}
             <Section title={t.layout}>
-              <span className={styles.label}>{t.layout}</span>
-              <Segmented value={settings.layout} options={[["slider", t.slider], ["grid", t.grid]]} onChange={(v) => set("layout", v)} />
+              <span className={styles.label}>
+                {t.layout}
+                {sliderLocked && (
+                  <>
+                    {" "}
+                    <span style={{ fontWeight: 400, color: "#6f6578" }}>· {t.slider}</span>{" "}
+                    <PlanBadge plan="basic" label={tp.badgeBasic} />
+                  </>
+                )}
+              </span>
+              <Segmented value={settings.layout} options={[["slider", t.slider], ["grid", t.grid]]} onChange={chooseLayout} />
+              {settings.layout === "slider" && sliderLocked && (
+                <p className={pageStyles.note} style={{ margin: 0 }}>
+                  {ICONS.info}
+                  <span>
+                    {interpolate(tp.lockedCurrent, { layout: t.slider, plan: tp.badgeBasic })}{" "}
+                    <button type="button" className={pageStyles.linkButton} onClick={() => navigate("/app/billing")}>
+                      {tp.upgradeButton}
+                    </button>
+                  </span>
+                </p>
+              )}
               <SliderField label={t.columns} value={settings.cols} min={1} max={6} unit="" onChange={(n) => set("cols", n)} />
               {settings.layout === "grid" && (
                 <SliderField label={t.rows} value={settings.rows} min={1} max={4} unit="" onChange={(n) => set("rows", n)} />
@@ -483,6 +529,15 @@ export default function ProductPagePostsEditor() {
     <div className={styles.editor}>
       <style>{popupStyles}</style>
       <style>{pageStylesInline}</style>
+      <UpgradeModal
+        prompt={upgrade}
+        tp={tp}
+        onClose={() => setUpgrade(null)}
+        onUpgrade={() => {
+          setUpgrade(null);
+          navigate("/app/billing");
+        }}
+      />
       <SaveBar id="product-page-save-bar" open={dirty}>
         <button {...{ variant: "primary" }} onClick={save} disabled={saving}>
           {t.save}
@@ -521,6 +576,15 @@ export default function ProductPagePostsEditor() {
           </button>
         </div>
       </header>
+      {!data.pro && (
+        <div className={styles.proBanner}>
+          <PlanBadge plan="pro" label={tp.badgePro} />
+          <span>{tp.proFeatureNote}</span>
+          <button type="button" className={styles.saveButton} onClick={() => navigate("/app/billing")}>
+            {interpolate(tp.upgradeTo, { plan: tp.badgePro })}
+          </button>
+        </div>
+      )}
 
       <div className={styles.body}>
         {/* ---------- Left: product picker + element tree ---------- */}

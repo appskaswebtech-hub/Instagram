@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { Link, redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
+import { Link, redirect, useLoaderData, useNavigate, useNavigation, useSubmit } from "react-router";
 import { authenticate } from "../shopify.server";
 import {
   PROFILE_LAYOUTS,
@@ -15,6 +15,10 @@ import { getDictionary, resolveLocale } from "../i18n/resolve.server";
 import { interpolate } from "../i18n/format";
 import LayoutPreview, { type PreviewProfile } from "../components/LayoutPreview";
 import PageFooter from "../components/PageFooter";
+import PlanBadge from "../components/PlanBadge";
+import UpgradeModal, { type UpgradePrompt } from "../components/UpgradeModal";
+import { getCachedPlanHandle } from "../plan-limits.server";
+import { canUseLayout, layoutPlan, normalizePlan } from "../plans";
 import styles from "../styles/feeds.module.css";
 import feedsStyles from "../styles/feeds.module.css?inline";
 
@@ -47,9 +51,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
   const locale = await resolveLocale(session.shop, request);
   const t = getDictionary(locale, "layouts");
-  const [images, account] = await Promise.all([
+  const [images, account, planHandle] = await Promise.all([
     getPreviewImages(session.shop),
     refreshInstagramProfile(session.shop),
+    getCachedPlanHandle(session.shop),
   ]);
   const count = (value: number | null | undefined, word: string, sample: string) =>
     value === null || value === undefined
@@ -64,7 +69,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     follow: t.follow,
     title: t.defaultTitle,
   };
-  return { images, profile, t, tc: getDictionary(locale, "common") };
+  return {
+    images,
+    profile,
+    t,
+    tc: getDictionary(locale, "common"),
+    tp: getDictionary(locale, "plans"),
+    plan: normalizePlan(planHandle),
+  };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -73,6 +85,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const t = getDictionary(locale, "layouts");
   const formData = await request.formData();
   const layout = normalizeLayout(formData.get("layout"));
+  // Layouts above the shop's plan go to Billing instead.
+  if (!canUseLayout(layout, await getCachedPlanHandle(session.shop))) {
+    const url = new URL(request.url);
+    return redirect(`/app/billing${url.search}`);
+  }
 
   // "Grid feed", then "Grid feed 2", "Grid feed 3", ... if the name is taken.
   const baseName = interpolate(t.newFeedName, { layout: t[layout] ?? layout });
@@ -95,20 +112,38 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function NewFeedPage() {
-  const { images, profile, t, tc } = useLoaderData<typeof loader>();
+  const { images, profile, t, tc, tp, plan } = useLoaderData<typeof loader>();
   const submit = useSubmit();
+  const navigate = useNavigate();
   const navigation = useNavigation();
   const [tab, setTab] = useState<Tab>("page");
+  const [upgrade, setUpgrade] = useState<UpgradePrompt>(null);
   const pendingLayout =
     navigation.state !== "idle" ? navigation.formData?.get("layout") : null;
 
   const layouts: readonly string[] = TABS[tab];
 
-  const choose = (layout: string) => submit({ layout }, { method: "POST" });
+  const planLabel = (p: string) => (p === "pro" ? tp.badgePro : tp.badgeBasic);
+  const choose = (layout: string) => {
+    if (!canUseLayout(layout, plan)) {
+      setUpgrade({ layout: t[layout] ?? layout, plan: layoutPlan(layout) as "basic" | "pro" });
+      return;
+    }
+    submit({ layout }, { method: "POST" });
+  };
 
   return (
     <s-page heading={t.pageTitle} inlineSize="large">
       <style>{feedsStyles}</style>
+      <UpgradeModal
+        prompt={upgrade}
+        tp={tp}
+        onClose={() => setUpgrade(null)}
+        onUpgrade={() => {
+          setUpgrade(null);
+          navigate("/app/billing");
+        }}
+      />
       <div className={styles.workspace}>
         <div className={styles.pageHeader}>
           <div className={styles.titleRow}>
@@ -144,6 +179,8 @@ export default function NewFeedPage() {
         <div className={styles.layoutGrid}>
           {layouts.map((layout) => {
             const isPending = pendingLayout === layout;
+            const locked = !canUseLayout(layout, plan);
+            const needs = layoutPlan(layout);
             return (
               <button
                 key={layout}
@@ -158,7 +195,7 @@ export default function NewFeedPage() {
                   <span
                     className={`${styles.useLayout} ${isPending ? styles.useLayoutVisible : ""}`}
                   >
-                    {isPending ? t.creating : t.useLayout}
+                    {isPending ? t.creating : locked ? interpolate(tp.upgradeTo, { plan: planLabel(needs) }) : t.useLayout}
                     {!isPending && <span aria-hidden="true">→</span>}
                   </span>
                 </div>
@@ -166,6 +203,7 @@ export default function NewFeedPage() {
                   <div className={styles.layoutName}>
                     {t[layout]}
                     {POPULAR.has(layout) && <span className={styles.badge}>{t.popular}</span>}
+                    {locked && <PlanBadge plan={needs} label={planLabel(needs)} style={{ marginLeft: "auto" }} />}
                   </div>
                 </div>
               </button>

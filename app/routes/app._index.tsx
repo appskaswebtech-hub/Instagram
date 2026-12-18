@@ -13,6 +13,8 @@ import { interpolate } from "../i18n/format";
 import FeedsTable from "../components/FeedsTable";
 import PageFooter from "../components/PageFooter";
 import GrowFeatures from "../components/GrowFeatures";
+import { getCachedPlanHandle } from "../plan-limits.server";
+import { canUseProFeatures } from "../plans";
 import styles from "../styles/feeds.module.css";
 import feedsStyles from "../styles/feeds.module.css?inline";
 
@@ -29,10 +31,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, admin } = await authenticate.admin(request);
   const locale = await resolveLocale(session.shop, request);
 
-  const [account, feeds, images, shopName] = await Promise.all([
+  const [account, feeds, images, plan, shopName] = await Promise.all([
     getInstagramAccount(session.shop),
     listFeeds(session.shop),
     getPreviewImages(session.shop),
+    getCachedPlanHandle(session.shop),
     admin
       .graphql(`#graphql
         query DashboardShop { shop { name } }`)
@@ -83,6 +86,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     tf: getDictionary(locale, "feeds"),
     tl: getDictionary(locale, "layouts"),
     tc: getDictionary(locale, "common"),
+    tp: getDictionary(locale, "plans"),
+    plan,
     tm: pickDisconnectStrings(getDictionary(locale, "mainFeed")),
   };
 };
@@ -149,6 +154,8 @@ export default function Dashboard() {
     tf,
     tl,
     tc,
+    tp,
+    plan,
     tm,
   } = useLoaderData<typeof loader>();
   const shopify = useAppBridge();
@@ -417,6 +424,8 @@ export default function Dashboard() {
               tl={tl}
               images={images}
               limit={DASHBOARD_FEED_LIMIT}
+              plan={plan}
+              tp={tp}
             />
           ) : (
             <div className={styles.emptyState}>
@@ -440,6 +449,10 @@ export default function Dashboard() {
             featureSetUpButton: t.featureSetUpButton,
           }}
           images={images}
+          proLabel={tp.badgePro}
+          upgradeLabel={interpolate(tp.upgradeTo, { plan: tp.badgePro })}
+          unlocked={canUseProFeatures(plan)}
+          onUpgrade={() => navigate("/app/billing")}
           onSetUpTagging={() => navigate("/app/product-tagging")}
           onSetUpProductPages={() => navigate("/app/product-page-posts")}
         />

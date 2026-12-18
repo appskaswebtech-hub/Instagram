@@ -16,6 +16,7 @@ import { canUseProductTagging } from "../product-tags.server";
 import { storefrontCustomMedia, storefrontInstagramPost, withProductTags } from "../storefront-posts.server";
 import { normalizeLocale } from "../i18n/locales";
 import { getPopupSettings } from "../popup-settings.server";
+import { ALL_LAYOUTS, allowedLayouts, canUseProFeatures, layoutForPlan } from "../plans";
 
 const DEFAULT_FEED = {
   postsToShow: "own_posts",
@@ -78,7 +79,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // The settings the widget reads, for one device.
   const storefrontFeed = (f: StoredFeed) => ({
     postsToShow: f.postsToShow,
-    layout: f.layout,
+    // Layouts above the shop's plan (e.g. after a downgrade) show as Grid.
+    layout: layoutForPlan(f.layout, planHandle),
     title: f.title,
     showProfile: f.showProfile,
     onPostClick: f.onPostClick,
@@ -171,7 +173,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         }
       : null,
     // Product popup editor settings ({ desktop, mobile }); null = default look.
-    popup,
+    // Pro feature: other plans get the default popup.
+    popup: canUseProFeatures(planHandle) ? popup : null,
+    // Layouts this shop's plan includes (checked for theme-forced layouts).
+    allowedLayouts: allowedLayouts(planHandle, ALL_LAYOUTS),
     // Phones use the feed's mobile settings (the widget swaps them in).
     feed: feed
       ? {

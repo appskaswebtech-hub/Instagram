@@ -27,6 +27,10 @@ import {
   TextField,
   WeightField,
 } from "../components/EditorControls";
+import PlanBadge from "../components/PlanBadge";
+import { getCachedPlanHandle } from "../plan-limits.server";
+import { canUseProFeatures } from "../plans";
+import { interpolate } from "../i18n/format";
 import styles from "../styles/product-popup.module.css";
 import popupStyles from "../styles/product-popup.module.css?inline";
 
@@ -116,6 +120,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       avatar: account?.profilePictureUrl ? resolveMediaUrl(account.profilePictureUrl) : null,
     },
     t: getDictionary(locale, "popup"),
+    tp: getDictionary(locale, "plans"),
+    pro: canUseProFeatures(await getCachedPlanHandle(shop)),
     locale,
   };
 };
@@ -124,6 +130,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request);
   const form = await request.formData();
   if (form.get("intent") !== "save") return { ok: false as const };
+  // Pro feature: other plans can open and preview the editor, not publish.
+  if (!canUseProFeatures(await getCachedPlanHandle(session.shop))) {
+    return { ok: false as const, locked: true as const };
+  }
   try {
     const settings = await savePopupSettings(session.shop, JSON.parse(String(form.get("settings") ?? "{}")));
     return { ok: true as const, settings };
@@ -199,7 +209,7 @@ function formatMoney(amount: string, currencyCode: string, locale: string) {
 
 export default function ProductTaggingEditor() {
   const data = useLoaderData<typeof loader>();
-  const { t, preview, locale } = data;
+  const { t, tp, preview, locale } = data;
   const shopify = useAppBridge();
   const navigate = useNavigate();
   const fetcher = useFetcher<typeof action>();
@@ -229,6 +239,8 @@ export default function ProductTaggingEditor() {
       setBaseline(fetcher.data.settings);
       setBoth(fetcher.data.settings);
       shopify.toast.show(t.saved);
+    } else if ("locked" in fetcher.data) {
+      shopify.toast.show(tp.proSaveLocked, { isError: true });
     } else {
       shopify.toast.show(t.saveFailed, { isError: true });
     }
@@ -412,6 +424,15 @@ export default function ProductTaggingEditor() {
           </button>
         </div>
       </header>
+      {!data.pro && (
+        <div className={styles.proBanner}>
+          <PlanBadge plan="pro" label={tp.badgePro} />
+          <span>{tp.proFeatureNote}</span>
+          <button type="button" className={styles.saveButton} onClick={() => navigate("/app/billing")}>
+            {interpolate(tp.upgradeTo, { plan: tp.badgePro })}
+          </button>
+        </div>
+      )}
 
       <div className={styles.body}>
         {/* ---------- Left: element tree ---------- */}

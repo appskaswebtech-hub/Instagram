@@ -1466,6 +1466,16 @@
           feed = Object.assign({}, feed, feed.mobile);
         }
         if (forcedLayout) feed.layout = forcedLayout;
+        // Plan check for layouts the theme forces (e.g. the floating embed):
+        // not included in the plan -> the floating bubble hides, others show a Grid.
+        if (Array.isArray(data.allowedLayouts) && data.allowedLayouts.indexOf(feed.layout) === -1) {
+          if (feed.layout === 'floating') {
+            root.innerHTML = '';
+            root.style.display = 'none';
+            return;
+          }
+          feed.layout = 'grid';
+        }
         if (feed.postsLimit > 0) posts = posts.slice(0, feed.postsLimit);
         var isFloating = feed.layout === 'floating';
         // Floating feeds render only the bubble: no bordered box or title.

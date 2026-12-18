@@ -1,4 +1,5 @@
 import styles from "../styles/feeds.module.css";
+import PlanBadge from "./PlanBadge";
 
 type Strings = {
   growHeading: string;
@@ -11,6 +12,12 @@ type Strings = {
 
 type Props = {
   t: Strings;
+  /** Translated "Pro" and "Upgrade to Pro". */
+  proLabel: string;
+  upgradeLabel: string;
+  /** False when the shop isn't on Pro: the buttons say Upgrade instead. */
+  unlocked: boolean;
+  onUpgrade?: () => void;
   /** Synced post thumbnails, used to make the mockups look like the merchant's own feed. */
   images: string[];
   onSetUpTagging?: () => void;
@@ -100,7 +107,16 @@ function ProductPagesMockup({ images }: { images: string[] }) {
  * Dashboard section advertising the product-page features. The Set up
  * buttons are placeholders until each feature's settings page exists.
  */
-export default function GrowFeatures({ t, images, onSetUpTagging, onSetUpProductPages }: Props) {
+export default function GrowFeatures({
+  t,
+  images,
+  proLabel,
+  upgradeLabel,
+  unlocked,
+  onUpgrade,
+  onSetUpTagging,
+  onSetUpProductPages,
+}: Props) {
   const cards = [
     {
       id: "tagging",
@@ -128,10 +144,17 @@ export default function GrowFeatures({ t, images, onSetUpTagging, onSetUpProduct
           <article key={card.id} className={styles.growCard}>
             {card.mockup}
             <div className={styles.growBody}>
-              <h3>{card.title}</h3>
+              <h3 className={styles.growTitle}>
+                {card.title}
+                <PlanBadge plan="pro" label={proLabel} />
+              </h3>
               <p>{card.body}</p>
-              <button type="button" className={styles.secondaryButton} onClick={card.onClick}>
-                {t.featureSetUpButton}
+              <button
+                type="button"
+                className={unlocked ? styles.secondaryButton : styles.primaryButton}
+                onClick={unlocked ? card.onClick : onUpgrade}
+              >
+                {unlocked ? t.featureSetUpButton : upgradeLabel}
               </button>
             </div>
           </article>

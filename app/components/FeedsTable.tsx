@@ -3,6 +3,8 @@ import { Link, useFetcher } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { interpolate } from "../i18n/format";
 import LayoutPreview from "./LayoutPreview";
+import PlanBadge from "./PlanBadge";
+import { canUseLayout, layoutPlan } from "../plans";
 import styles from "../styles/feeds.module.css";
 
 export interface FeedRow {
@@ -50,12 +52,17 @@ export default function FeedsTable({
   tl,
   images,
   limit,
+  plan,
+  tp,
 }: {
   feeds: FeedRow[];
   t: Record<string, string>;
   tl: Record<string, string>;
   images: string[];
   limit?: number;
+  /** Shop's plan: layouts above it get a lock badge. */
+  plan?: string;
+  tp?: Record<string, string>;
 }) {
   const fetcher = useFetcher<FeedActionResult>();
   const shopify = useAppBridge();
@@ -143,7 +150,16 @@ export default function FeedsTable({
                   </div>
                 </div>
               </td>
-              <td className={styles.hideOnMobile}>{tl[feed.layout] ?? feed.layout}</td>
+              <td className={styles.hideOnMobile}>
+                {tl[feed.layout] ?? feed.layout}
+                {plan && tp && !canUseLayout(feed.layout, plan) && (
+                  <PlanBadge
+                    plan={layoutPlan(feed.layout)}
+                    label={layoutPlan(feed.layout) === "pro" ? tp.badgePro : tp.badgeBasic}
+                    style={{ marginLeft: 6 }}
+                  />
+                )}
+              </td>
               <td>
                 <span
                   className={`${styles.statusPill} ${

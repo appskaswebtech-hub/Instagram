@@ -1,13 +1,11 @@
 import prisma from "./db.server";
 
-export const PLAN_POST_LIMITS: Record<string, number> = {
-  free: 5,
-  basic: 25,
-  pro: Infinity,
-};
+import { PLAN_POST_LIMITS, normalizePlan } from "./plans";
+
+export { PLAN_POST_LIMITS };
 
 export function getPostLimitForPlan(planHandle: string) {
-  return PLAN_POST_LIMITS[planHandle] ?? PLAN_POST_LIMITS.free;
+  return PLAN_POST_LIMITS[normalizePlan(planHandle)];
 }
 
 export async function getCachedPlanHandle(shop: string) {

@@ -882,3 +882,18 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* "Pro feature" bar under the top bar (shops without Pro) */
+.proBanner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  background: #f6f0fc;
+  border-bottom: 1px solid #e6dcf2;
+  color: #4a2a6e;
+  font-weight: 500;
+}
+.proBanner span:nth-child(2) {
+  flex: 1;
+}

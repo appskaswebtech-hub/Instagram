@@ -1,0 +1,69 @@
+// Which plan unlocks what. Client-safe: used by admin pages (lock badges),
+// the server (saving feeds) and the app proxy (storefront fallback).
+//
+//   Free  - 5 posts,  Grid
+//   Basic - 12 posts, + Slider, Highlight, Coverflow, Masonry
+//   Pro   - unlimited posts, every layout
+
+export type PlanHandle = "free" | "basic" | "pro";
+
+export const PLAN_RANK: Record<PlanHandle, number> = { free: 0, basic: 1, pro: 2 };
+
+export const PLAN_POST_LIMITS: Record<PlanHandle, number> = {
+  free: 5,
+  basic: 12,
+  pro: Infinity,
+};
+
+const BASIC_LAYOUTS = new Set(["slider", "highlight", "coverflow", "masonry"]);
+
+/** Lowest plan that includes a layout. Unknown layouts need Pro. */
+export function layoutPlan(layout: string): PlanHandle {
+  if (layout === "grid") return "free";
+  if (BASIC_LAYOUTS.has(layout)) return "basic";
+  return "pro";
+}
+
+export function normalizePlan(plan: string | null | undefined): PlanHandle {
+  return plan === "basic" || plan === "pro" ? plan : "free";
+}
+
+export function canUseLayout(layout: string, plan: string | null | undefined): boolean {
+  return PLAN_RANK[normalizePlan(plan)] >= PLAN_RANK[layoutPlan(layout)];
+}
+
+/** The layout a store actually gets: its own, or Grid when the plan doesn't include it. */
+export function layoutForPlan(layout: string, plan: string | null | undefined): string {
+  return canUseLayout(layout, plan) ? layout : "grid";
+}
+
+/** Every layout name the plan includes (sent to the storefront widget). */
+export function allowedLayouts(plan: string | null | undefined, all: readonly string[]): string[] {
+  return all.filter((layout) => canUseLayout(layout, plan));
+}
+
+export const ALL_LAYOUTS = [
+  "grid",
+  "slider",
+  "highlight",
+  "coverflow",
+  "masonry",
+  "stories",
+  "carousel",
+  "stacked",
+  "collage",
+  "split",
+  "scattered",
+  "list",
+  "shop_grid",
+  "shop_slider",
+  "floating",
+] as const;
+
+/**
+ * Pro-only features: the product popup editor ("Product tagging posts") and
+ * the product page posts block ("Show posts on product pages").
+ */
+export function canUseProFeatures(plan: string | null | undefined): boolean {
+  return normalizePlan(plan) === "pro";
+}

@@ -9,6 +9,7 @@ import { getPopupSettings } from "../popup-settings.server";
 import { getProductPageSettings } from "../product-page-settings.server";
 import { defaultProductPageSettings, productPageFeed } from "../product-page-settings";
 import { normalizeLocale } from "../i18n/locales";
+import { canUseProFeatures, layoutForPlan } from "../plans";
 
 // /apps/instafeed/product-posts?product=<numeric product id>
 // Posts tagged with one product, for the "Instagram product posts" theme
@@ -37,7 +38,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   ]);
   const settings = saved ?? defaultProductPageSettings();
   const { desktop, mobile } = settings;
-  if (!desktop.enabled) return Response.json(HIDDEN);
+  // Pro feature; also hidden when switched off in the editor.
+  if (!desktop.enabled || !canUseProFeatures(planHandle)) return Response.json(HIDDEN);
 
   const canTag = canUseProductTagging(planHandle);
   const limit = Math.min(getPostLimitForPlan(planHandle), desktop.postsLimit);
@@ -90,10 +92,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     posts: await withProductTags(shop, posts, canTag),
     locale,
     profile: null,
-    popup,
+    popup: canUseProFeatures(planHandle) ? popup : null,
     feed: {
       ...productPageFeed(desktop, mobile.cols, mobile.rows),
-      mobile: productPageFeed(mobile),
+      layout: layoutForPlan(desktop.layout, planHandle),
+      mobile: { ...productPageFeed(mobile), layout: layoutForPlan(mobile.layout, planHandle) },
     },
   });
 };

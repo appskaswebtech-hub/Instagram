@@ -825,3 +825,15 @@
 .howSteps li + li {
   margin-top: 6px;
 }
+
+/* "Upgrade" link inside the locked-layout warning */
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #5b2a91;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}

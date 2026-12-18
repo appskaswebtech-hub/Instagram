@@ -26,6 +26,9 @@ import {
   setCustomMediaPinned,
 } from "../custom-media.server";
 import { getCachedPlanHandle, getPostLimitForPlan } from "../plan-limits.server";
+import { canUseLayout, layoutPlan, normalizePlan } from "../plans";
+import PlanBadge from "../components/PlanBadge";
+import UpgradeModal, { type UpgradePrompt } from "../components/UpgradeModal";
 import {
   addCollectionTag,
   addProductTag,
@@ -285,6 +288,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     instagramConnected: Boolean(account),
     canTagProducts: canUseProductTagging(planHandle),
     postLimit: getPostLimitForPlan(planHandle),
+    plan: normalizePlan(planHandle),
     media: media.map((item) => ({ ...item, productTags: tags.get(item.key) ?? [] })),
     addBlockUrl: `${editorBase}?${new URLSearchParams({
       template: "index",
@@ -296,6 +300,7 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       activateAppId: `${apiKey}/${THEME_APP_EMBED_HANDLE}`,
     })}`,
     t: getDictionary(locale, "feedBuilder"),
+    tp: getDictionary(locale, "plans"),
     tl,
     stories: stories.map((story) => ({
       key: story.id,
@@ -327,6 +332,26 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       } catch {
         throw new Response("Invalid payload", { status: 400 });
       }
+      // Switching to a layout above the plan is refused; a feed that already
+      // uses one (e.g. after a downgrade) can still be saved unchanged.
+      const plan = await getCachedPlanHandle(shop);
+      const current = await prisma.feed.findFirst({
+        where: { id: feedId, shop },
+        select: { layout: true, mobileSettings: true },
+      });
+      const currentMobileLayout = (() => {
+        try {
+          return (JSON.parse(current?.mobileSettings ?? "{}") as { layout?: string }).layout ?? current?.layout;
+        } catch {
+          return current?.layout;
+        }
+      })();
+      const wanted = [
+        [String(payload.layout ?? ""), current?.layout],
+        [String((payload.mobileSettings as { layout?: string } | undefined)?.layout ?? payload.layout ?? ""), currentMobileLayout],
+      ];
+      const blocked = wanted.find(([layout, before]) => layout && layout !== before && !canUseLayout(layout, plan));
+      if (blocked) return { intent, ok: false as const, lockedLayout: blocked[0] };
       const saved = await saveFeedBuilder(shop, feedId, payload);
       if (!saved) throw new Response("Feed not found", { status: 404 });
       return { intent, ok: true as const };
@@ -529,7 +554,7 @@ function NumberInput({
 
 export default function FeedBuilder() {
   const data = useLoaderData<typeof loader>();
-  const { feed, media, t, tl, tProduct, profile } = data;
+  const { feed, media, t, tl, tp, tProduct, profile } = data;
   const shopify = useAppBridge();
   const navigate = useNavigate();
   const saveFetcher = useFetcher<typeof action>();
@@ -541,6 +566,7 @@ export default function FeedBuilder() {
   const [step, setStep] = useState<Step>("setup");
   const [device, setDevice] = useState<Device>("mobile");
   const [mirrorMobile, setMirrorMobile] = useState(false);
+  const [upgrade, setUpgrade] = useState<UpgradePrompt>(null);
   // Every setting below is edited for the device picked in the Mobile /
   // Desktop switch; switching shows that device's own values.
   const settings = both[device];
@@ -573,6 +599,15 @@ export default function FeedBuilder() {
 
   useEffect(() => {
     if (saveFetcher.state !== "idle" || !saveFetcher.data) return;
+    if (saveFetcher.data.intent === "save" && !saveFetcher.data.ok && "lockedLayout" in saveFetcher.data) {
+      const layout = String(saveFetcher.data.lockedLayout);
+      afterSave.current = null;
+      shopify.toast.show(
+        interpolate(tp.lockedSave, { layout: tl[layout] ?? layout, plan: planLabel(layoutPlan(layout)) }),
+        { isError: true },
+      );
+      return;
+    }
     if (saveFetcher.data.intent === "save" && saveFetcher.data.ok) {
       shopify.toast.show(t.toastSaved);
       const next = afterSave.current;
@@ -580,6 +615,8 @@ export default function FeedBuilder() {
       next?.();
     }
   }, [saveFetcher.state, saveFetcher.data, shopify, t.toastSaved]);
+
+  const planLabel = (p: string) => (p === "pro" ? tp.badgePro : tp.badgeBasic);
 
   const update = <K extends keyof BuilderSettings>(key: K, value: BuilderSettings[K]) =>
     setSettings((prev) => {
@@ -598,7 +635,15 @@ export default function FeedBuilder() {
   const discard = () => setBoth(baseline);
 
   // Switch layout and apply that layout's default heading (profile row or title).
-  const chooseLayout = (layout: string) =>
+  // Layouts above the plan ask to open Billing instead.
+  const chooseLayout = (layout: string) => {
+    if (!canUseLayout(layout, data.plan)) {
+      setUpgrade({ layout: tl[layout] ?? layout, plan: layoutPlan(layout) as "basic" | "pro" });
+      return;
+    }
+    applyLayout(layout);
+  };
+  const applyLayout = (layout: string) =>
     setSettings((prev) => {
       if (prev.layout === layout) return prev;
       const next = { ...prev, layout };
@@ -747,6 +792,15 @@ export default function FeedBuilder() {
   return (
     <div className={styles.builder}>
       <style>{builderStyles}</style>
+      <UpgradeModal
+        prompt={upgrade}
+        tp={tp}
+        onClose={() => setUpgrade(null)}
+        onUpgrade={() => {
+          setUpgrade(null);
+          navigate("/app/billing");
+        }}
+      />
       <SaveBar id="feed-builder-save-bar" open={dirty}>
         <button {...{ variant: "primary" }} onClick={() => save()} disabled={saving}>
           {t.save}
@@ -907,6 +961,20 @@ export default function FeedBuilder() {
                   <div className={styles.collapsibleBody}>
                     <div>
                       <div className={styles.currentLayoutName} style={{ marginBottom: 8 }}>{tl[settings.layout] ?? settings.layout}</div>
+                      {!canUseLayout(settings.layout, data.plan) && (
+                        <div className={styles.warning} style={{ marginBottom: 10 }}>
+                          {ICONS.warning}
+                          <div>
+                            {interpolate(tp.lockedCurrent, {
+                              layout: tl[settings.layout] ?? settings.layout,
+                              plan: planLabel(layoutPlan(settings.layout)),
+                            })}{" "}
+                            <button type="button" className={styles.linkButton} onClick={() => navigate("/app/billing")}>
+                              {tp.upgradeButton}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                       <div className={styles.currentLayout}>
                         <LayoutPreview
                           layout={settings.layout}
@@ -919,21 +987,32 @@ export default function FeedBuilder() {
                     </div>
                     <span className={styles.label}>{t.moreLayouts}</span>
                     <div className={styles.layoutStrip}>
-                      {LAYOUTS.map((layout) => (
-                        <button
-                          key={layout}
-                          type="button"
-                          className={`${styles.layoutChoice} ${settings.layout === layout ? styles.layoutChoiceActive : ""}`}
-                          aria-pressed={settings.layout === layout}
-                          onClick={() => chooseLayout(layout)}
-                        >
-                          <span className={styles.layoutChoiceThumb}>
-                            {settings.layout === layout && <span className={styles.layoutCheck}>{ICONS.check}</span>}
-                            <LayoutPreview layout={layout} height={72} />
-                          </span>
-                          {tl[layout] ?? layout}
-                        </button>
-                      ))}
+                      {LAYOUTS.map((layout) => {
+                        const locked = !canUseLayout(layout, data.plan);
+                        const needs = layoutPlan(layout);
+                        return (
+                          <button
+                            key={layout}
+                            type="button"
+                            className={`${styles.layoutChoice} ${settings.layout === layout ? styles.layoutChoiceActive : ""}`}
+                            aria-pressed={settings.layout === layout}
+                            onClick={() => chooseLayout(layout)}
+                          >
+                            <span className={styles.layoutChoiceThumb}>
+                              {settings.layout === layout && <span className={styles.layoutCheck}>{ICONS.check}</span>}
+                              {locked && (
+                                <PlanBadge
+                                  plan={needs}
+                                  label={planLabel(needs)}
+                                  style={{ position: "absolute", top: 4, left: 4, zIndex: 1 }}
+                                />
+                              )}
+                              <LayoutPreview layout={layout} height={72} />
+                            </span>
+                            {tl[layout] ?? layout}
+                          </button>
+                        );
+                      })}
                     </div>
 
                     {settings.layout !== "masonry" && settings.postShape !== "circle" && (
