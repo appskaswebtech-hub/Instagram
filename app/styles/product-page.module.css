@@ -18,6 +18,11 @@
 .themeButton:hover {
   background: #f6f1fb;
 }
+@media (max-width: 560px) {
+  .themeButton {
+    margin-right: auto;
+  }
+}
 
 .note {
   display: flex;
