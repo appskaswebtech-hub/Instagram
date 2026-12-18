@@ -1,5 +1,5 @@
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
-import { Form, Link, useLoaderData } from "react-router";
+import { Form, Link, isRouteErrorResponse, useLoaderData, useRouteError } from "react-router";
 import { feedbackSelect, feedbackWhere, type FeedbackRow as Row } from "../team-feedback.server";
 import prisma from "../db.server";
 import { PRIVATE_HEADERS, requireTeam } from "../team-auth.server";
@@ -18,7 +18,14 @@ export const meta: MetaFunction = () => [
   { name: "robots", content: "noindex, nofollow" },
 ];
 
-export const headers: HeadersFunction = () => PRIVATE_HEADERS;
+// Keep the login challenge (WWW-Authenticate) from the thrown 401, otherwise
+// the browser shows the error page without asking for the username/password.
+export const headers: HeadersFunction = ({ errorHeaders }) => {
+  const out = new Headers(PRIVATE_HEADERS);
+  const challenge = errorHeaders?.get("WWW-Authenticate");
+  if (challenge) out.set("WWW-Authenticate", challenge);
+  return out;
+};
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   requireTeam(request);
@@ -318,6 +325,25 @@ export default function TeamFeedback() {
           </span>
         </nav>
       )}
+    </div>
+  );
+}
+
+// Rendering the error here (not in root) makes React Router use this route's
+// `headers`, which keeps the WWW-Authenticate login challenge on the 401.
+export function ErrorBoundary() {
+  const error = useRouteError();
+  const status = isRouteErrorResponse(error) ? error.status : 500;
+  const text =
+    status === 401
+      ? "Login required. Reload the page and enter the team username and password."
+      : status === 404
+        ? "Not found."
+        : "Something went wrong.";
+  return (
+    <div style={{ fontFamily: "system-ui, sans-serif", padding: 40, color: "#2f2637" }}>
+      <h1 style={{ fontSize: 20, margin: "0 0 8px" }}>{status}</h1>
+      <p style={{ margin: 0 }}>{text}</p>
     </div>
   );
 }
