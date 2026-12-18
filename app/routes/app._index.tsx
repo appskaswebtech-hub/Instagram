@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { Link, useFetcher, useLoaderData, useNavigate } from "react-router";
+import { Link, useFetcher, useLoaderData, useNavigate, useSearchParams } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import {
@@ -209,6 +209,22 @@ export default function Dashboard() {
     }
   }, [t, themeStepKey]);
 
+  // "More apps" (header button and the app menu link /app?section=more-apps)
+  // scrolls down to the Recommended apps section.
+  const [searchParams] = useSearchParams();
+  const scrollToMoreApps = () => {
+    const el = document.getElementById("more-apps");
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  };
+  useEffect(() => {
+    if (searchParams.get("section") !== "more-apps") return;
+    // Wait a frame so the page (and the admin iframe height) has settled.
+    const id = window.setTimeout(scrollToMoreApps, 150);
+    return () => window.clearTimeout(id);
+  }, [searchParams]);
+
   const markThemeStepDone = () => {
     setThemeStepDone(true);
     try {
@@ -240,10 +256,21 @@ export default function Dashboard() {
             </h1>
             <p>{t.subtitle}</p>
           </div>
-          <Link to="/app/feeds/new" className={styles.primaryButton}>
-            <span aria-hidden="true">+</span>
-            {t.createFeedButton}
-          </Link>
+          <div className={styles.headerActions}>
+            <button type="button" className={styles.secondaryButton} onClick={scrollToMoreApps}>
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <rect x="3" y="3" width="5.5" height="5.5" rx="1.5" />
+                <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.5" />
+                <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.5" />
+                <path d="M14.25 11.5v5.5M11.5 14.25H17" strokeLinecap="round" />
+              </svg>
+              {tr.moreApps}
+            </button>
+            <Link to="/app/feeds/new" className={styles.primaryButton}>
+              <span aria-hidden="true">+</span>
+              {t.createFeedButton}
+            </Link>
+          </div>
         </div>
 
         {/* ---------- Account setup ---------- */}

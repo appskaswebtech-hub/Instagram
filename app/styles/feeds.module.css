@@ -965,3 +965,15 @@
     transform: none;
   }
 }
+.recSection {
+  scroll-margin-top: 16px;
+}
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.headerActions .secondaryButton {
+  height: 36px;
+}

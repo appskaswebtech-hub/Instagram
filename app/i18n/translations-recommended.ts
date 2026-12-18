@@ -6,6 +6,7 @@ export const recommendedTranslations: Record<Locale, { recommended: Record<strin
   en: {
     recommended: {
       heading: "Recommended apps",
+      moreApps: "More apps",
       subheading: "More apps from our team to help your store grow.",
       viewApp: "View app",
       builtForShopify: "Built for Shopify",
@@ -23,6 +24,7 @@ export const recommendedTranslations: Record<Locale, { recommended: Record<strin
   de: {
     recommended: {
       heading: "Empfohlene Apps",
+      moreApps: "Weitere Apps",
       subheading: "Weitere Apps von unserem Team, die deinen Shop wachsen lassen.",
       viewApp: "App ansehen",
       builtForShopify: "Built for Shopify",
@@ -40,6 +42,7 @@ export const recommendedTranslations: Record<Locale, { recommended: Record<strin
   es: {
     recommended: {
       heading: "Apps recomendadas",
+      moreApps: "Más apps",
       subheading: "Más apps de nuestro equipo para hacer crecer tu tienda.",
       viewApp: "Ver app",
       builtForShopify: "Built for Shopify",
@@ -57,6 +60,7 @@ export const recommendedTranslations: Record<Locale, { recommended: Record<strin
   fr: {
     recommended: {
       heading: "Applications recommandées",
+      moreApps: "Plus d'applications",
       subheading: "D'autres applications de notre équipe pour faire grandir votre boutique.",
       viewApp: "Voir l'application",
       builtForShopify: "Built for Shopify",
@@ -74,6 +78,7 @@ export const recommendedTranslations: Record<Locale, { recommended: Record<strin
   it: {
     recommended: {
       heading: "App consigliate",
+      moreApps: "Altre app",
       subheading: "Altre app del nostro team per far crescere il tuo negozio.",
       viewApp: "Vedi app",
       builtForShopify: "Built for Shopify",

@@ -5,7 +5,7 @@ import { RECOMMENDED_APPS } from "../recommended-apps";
 // opens the App Store listing in a new tab (outside the admin iframe).
 export default function RecommendedApps({ t }: { t: Record<string, string> }) {
   return (
-    <section className={styles.growSection} aria-labelledby="recommended-heading">
+    <section id="more-apps" className={`${styles.growSection} ${styles.recSection}`} aria-labelledby="recommended-heading">
       <h2 id="recommended-heading" className={styles.recHeading}>
         {t.heading}
       </h2>

@@ -72,6 +72,8 @@ export default function App() {
         <s-link href="/app/custom-media">Media library</s-link>
         <s-link href="/app/settings">Settings</s-link>
         <s-link href="/app/billing">Billing</s-link>
+        {/* Scrolls Home down to "Recommended apps" (our other apps). */}
+        <s-link href="/app?section=more-apps">More apps</s-link>
         {/* ANALYTICS DISABLED FOR NOW - uncomment to re-enable
         <s-link href="/app/analytics">Analytics</s-link>
         */}
