@@ -14,6 +14,7 @@ import FeedsTable from "../components/FeedsTable";
 import PageFooter from "../components/PageFooter";
 import GrowFeatures from "../components/GrowFeatures";
 import FeedbackModal from "../components/FeedbackModal";
+import RecommendedApps from "../components/RecommendedApps";
 import { hasGivenFeedback, saveFeedback } from "../feedback.server";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import { canUseProFeatures } from "../plans";
@@ -94,6 +95,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // Feedback popup: only until the shop has sent feedback.
     tfb: feedbackGiven ? null : getDictionary(locale, "feedback"),
     tm: pickDisconnectStrings(getDictionary(locale, "mainFeed")),
+    tr: getDictionary(locale, "recommended"),
   };
 };
 
@@ -174,6 +176,7 @@ export default function Dashboard() {
     plan,
     tfb,
     tm,
+    tr,
   } = useLoaderData<typeof loader>();
   const shopify = useAppBridge();
   const navigate = useNavigate();
@@ -475,6 +478,9 @@ export default function Dashboard() {
           onSetUpTagging={() => navigate("/app/product-tagging")}
           onSetUpProductPages={() => navigate("/app/product-page-posts")}
         />
+
+        {/* ---------- Our other apps ---------- */}
+        <RecommendedApps t={tr} />
 
         <PageFooter text={tc.footerRights} />
       </div>
