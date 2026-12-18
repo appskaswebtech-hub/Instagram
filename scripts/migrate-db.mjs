@@ -193,6 +193,20 @@ async function main() {
     );
   }
 
+  // 2f. Merchant feedback popup (star rating + comment), one row per shop.
+  if (!(await tableExists("AppFeedback"))) {
+    await run(
+      "create table AppFeedback",
+      `CREATE TABLE \`AppFeedback\` (
+        \`shop\` VARCHAR(191) NOT NULL,
+        \`rating\` INT NOT NULL,
+        \`comment\` TEXT NULL,
+        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        PRIMARY KEY (\`shop\`)
+      ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+    );
+  }
+
   // 3. Every shop's oldest feed becomes its default if it has none, so theme
   //    blocks that don't name a feed keep showing exactly what they show today.
   if (dryRun && !(await columnExists("Feed", "isDefault"))) {

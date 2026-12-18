@@ -13,6 +13,8 @@ import { interpolate } from "../i18n/format";
 import FeedsTable from "../components/FeedsTable";
 import PageFooter from "../components/PageFooter";
 import GrowFeatures from "../components/GrowFeatures";
+import FeedbackModal from "../components/FeedbackModal";
+import { hasGivenFeedback, saveFeedback } from "../feedback.server";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import { canUseProFeatures } from "../plans";
 import styles from "../styles/feeds.module.css";
@@ -31,11 +33,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, admin } = await authenticate.admin(request);
   const locale = await resolveLocale(session.shop, request);
 
-  const [account, feeds, images, plan, shopName] = await Promise.all([
+  const [account, feeds, images, plan, feedbackGiven, shopName] = await Promise.all([
     getInstagramAccount(session.shop),
     listFeeds(session.shop),
     getPreviewImages(session.shop),
     getCachedPlanHandle(session.shop),
+    hasGivenFeedback(session.shop),
     admin
       .graphql(`#graphql
         query DashboardShop { shop { name } }`)
@@ -88,6 +91,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     tc: getDictionary(locale, "common"),
     tp: getDictionary(locale, "plans"),
     plan,
+    // Feedback popup: only until the shop has sent feedback.
+    tfb: feedbackGiven ? null : getDictionary(locale, "feedback"),
     tm: pickDisconnectStrings(getDictionary(locale, "mainFeed")),
   };
 };
@@ -113,6 +118,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // and product tags on custom media are kept.
     await disconnectInstagramAccount(session.shop);
     return { disconnected: true as const };
+  }
+  if (formData.get("intent") === "feedback") {
+    const rating = Number(formData.get("rating"));
+    if (!Number.isFinite(rating) || rating < 1 || rating > 5) return { disconnected: false as const, feedbackSaved: false };
+    try {
+      await saveFeedback(session.shop, rating, String(formData.get("comment") ?? ""));
+      return { disconnected: false as const, feedbackSaved: true };
+    } catch (error) {
+      console.error("[feedback] save failed:", error);
+      return { disconnected: false as const, feedbackSaved: false };
+    }
   }
   return { disconnected: false as const };
 };
@@ -156,6 +172,7 @@ export default function Dashboard() {
     tc,
     tp,
     plan,
+    tfb,
     tm,
   } = useLoaderData<typeof loader>();
   const shopify = useAppBridge();
@@ -437,6 +454,8 @@ export default function Dashboard() {
             </div>
           )}
         </section>
+
+        {tfb && <FeedbackModal t={tfb} />}
 
         {/* ---------- Grow sales: product-page features ---------- */}
         <GrowFeatures

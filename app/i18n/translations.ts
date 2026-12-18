@@ -3,6 +3,7 @@ import { feedsTranslations } from "./translations-feeds";
 import { popupTranslations } from "./translations-popup";
 import { productPageTranslations } from "./translations-product-page";
 import { plansTranslations } from "./translations-plans";
+import { feedbackTranslations } from "./translations-feedback";
 
 // Nested dictionaries, one namespace per page/area. Add namespaces here as
 // more pages are translated - en must always have every key; other locales
@@ -1491,4 +1492,7 @@ for (const locale of Object.keys(productPageTranslations) as Locale[]) {
 }
 for (const locale of Object.keys(plansTranslations) as Locale[]) {
   Object.assign(translations[locale], plansTranslations[locale]);
+}
+for (const locale of Object.keys(feedbackTranslations) as Locale[]) {
+  Object.assign(translations[locale], feedbackTranslations[locale]);
 }
