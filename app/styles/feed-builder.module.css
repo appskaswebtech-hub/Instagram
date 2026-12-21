@@ -193,10 +193,14 @@
   z-index: 30;
   display: grid;
   gap: 6px;
-  margin: -16px 0 0;
-  padding: 16px 0 10px;
+  /* Spans the panel's 20px side padding too, with a clear bottom edge and
+     shadow, so settings scrolling under it are cleanly hidden instead of
+     peeking out right below the hint text. */
+  margin: -16px -20px 0;
+  padding: 16px 20px 14px;
   background: #fff;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 8px 10px -8px rgba(0, 0, 0, 0.14);
 }
 
 /* ---------- Sections ---------- */
