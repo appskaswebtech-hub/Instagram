@@ -35,7 +35,7 @@ export default function UpgradeModal({
 
   return (
     <Modal id="upgrade-modal" open={Boolean(prompt)} onHide={onClose}>
-      <div style={{ padding: "20px 20px 22px", fontSize: 14, lineHeight: 1.5, color: "#303030" }}>
+      <div style={{ fontFamily: "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif", padding: "20px 20px 22px", fontSize: 14, lineHeight: 1.5, color: "#303030" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
           <PlanBadge plan={plan} label={planName} style={{ height: 22, fontSize: 12, padding: "0 9px" }} />
         </div>

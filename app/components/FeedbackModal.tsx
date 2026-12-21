@@ -78,7 +78,7 @@ export default function FeedbackModal({ t }: { t: T }) {
 
   return (
     <Modal id="feedback-modal" open={open} onHide={later}>
-      <div style={{ padding: "22px 22px 24px", fontSize: 14, lineHeight: 1.5, color: "#303030", textAlign: "center" }}>
+      <div style={{ fontFamily: "Inter, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif", padding: "22px 22px 24px", fontSize: 14, lineHeight: 1.5, color: "#303030", textAlign: "center" }}>
         <p style={{ margin: "0 0 4px", fontSize: 17, fontWeight: 650 }}>{t.heading}</p>
         <p style={{ margin: "0 0 16px", color: "#616161" }}>{t.body}</p>
 
