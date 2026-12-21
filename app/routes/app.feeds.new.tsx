@@ -191,7 +191,10 @@ export default function NewFeedPage() {
                 title={t[`${layout}Desc`]}
               >
                 <div className={styles.layoutPreview}>
-                  <LayoutPreview layout={layout} images={images} height={270} header profile={profile} />
+                  {/* Not on the shop's plan: preview a little faded. */}
+                  <div className={locked ? styles.layoutPreviewLocked : undefined}>
+                    <LayoutPreview layout={layout} images={images} height={270} header profile={profile} />
+                  </div>
                   <span
                     className={`${styles.useLayout} ${isPending ? styles.useLayoutVisible : ""}`}
                   >
