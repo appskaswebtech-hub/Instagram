@@ -185,13 +185,16 @@
 /* Mobile/Desktop switch above the settings: stays visible while scrolling,
    since columns, rows, post ratio and number of posts differ per device. */
 .deviceBar {
+  /* top/margin of -16px cover the panel's 16px top padding, so nothing shows
+     scrolling above the bar; z-index sits above the layout thumbnails (their
+     slider arrows use z-index 20). */
   position: sticky;
-  top: 0;
-  z-index: 5;
+  top: -16px;
+  z-index: 30;
   display: grid;
   gap: 6px;
-  margin: -4px 0 0;
-  padding: 4px 0 10px;
+  margin: -16px 0 0;
+  padding: 16px 0 10px;
   background: #fff;
   border-bottom: 1px solid #eee;
 }
@@ -202,6 +205,10 @@
   border-bottom: 1px solid #f0ecf3;
 }
 .section:last-child {
+  border-bottom: none;
+}
+/* No divider line where a bordered card follows (Publish step) */
+.sectionNoDivider {
   border-bottom: none;
 }
 .sectionTitle {
@@ -431,6 +438,14 @@
 }
 .warning strong {
   display: block;
+}
+/* Keep the warning icon full size next to long text (flex would shrink it). */
+.warning svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: #b7791f;
 }
 
 /* ---------- Media step ---------- */

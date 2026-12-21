@@ -1571,7 +1571,7 @@ export default function FeedBuilder() {
                   )}
                 </div>
 
-                <div className={styles.section}>
+                <div className={`${styles.section} ${styles.sectionNoDivider}`}>
                   <h3 className={styles.sectionTitle}>{t.howItWorks}</h3>
                   <ol className={styles.howSteps}>
                     <li>{t.howStep1}</li>
