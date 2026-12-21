@@ -88,11 +88,11 @@ const PAGE_TEMPLATES = [
   ["product", "pageProduct"],
   ["collection", "pageCollection"],
 ] as const;
-const RATIOS: { value: string; key: string; w: number; h: number }[] = [
-  { value: "1:1", key: "ratioSquare", w: 14, h: 14 },
-  { value: "4:5", key: "ratioPortrait", w: 12, h: 15 },
-  { value: "3:4", key: "ratioClassic", w: 12, h: 16 },
-  { value: "9:16", key: "ratioVertical", w: 9, h: 16 },
+const RATIOS: { value: string; key: string }[] = [
+  { value: "1:1", key: "ratioSquare" },
+  { value: "4:5", key: "ratioPortrait" },
+  { value: "3:4", key: "ratioClassic" },
+  { value: "9:16", key: "ratioVertical" },
 ];
 
 type Step = "media" | "setup" | "publish";
@@ -1030,7 +1030,11 @@ export default function FeedBuilder() {
                               aria-pressed={settings.aspectRatio === ratio.value}
                               onClick={() => update("aspectRatio", ratio.value)}
                             >
-                              <span className={styles.ratioIcon} style={{ width: ratio.w, height: ratio.h }} />
+                              <span className={styles.ratioCheck} aria-hidden="true">
+                                <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="m5 10.5 3.2 3.2L15 6.8" />
+                                </svg>
+                              </span>
                               <span>
                                 <strong>{ratio.value}</strong>
                                 <small>{t[ratio.key]}</small>

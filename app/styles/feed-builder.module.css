@@ -380,11 +380,27 @@
   border-color: var(--ink);
   box-shadow: 0 0 0 1px var(--ink);
 }
-.ratioIcon {
+/* Same checkbox on every card; ticked on the selected one. */
+.ratioCheck {
   flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
   border: 1.5px solid #8b8292;
-  border-radius: 3px;
-  background: #f1eef4;
+  border-radius: 4px;
+  background: #fff;
+  color: #fff;
+}
+.ratioCheck svg {
+  visibility: hidden;
+}
+.ratioCardActive .ratioCheck {
+  border-color: var(--purple);
+  background: var(--purple);
+}
+.ratioCardActive .ratioCheck svg {
+  visibility: visible;
 }
 .ratioCard strong {
   display: block;
