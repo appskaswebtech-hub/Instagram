@@ -1001,15 +1001,17 @@ export default function FeedBuilder() {
                             aria-pressed={settings.layout === layout}
                             onClick={() => chooseLayout(layout)}
                           >
+                            {/* Plan badge on the same top-right corner of every locked
+                                card, outside the thumbnail so it covers none of the preview. */}
+                            {locked && (
+                              <PlanBadge
+                                plan={needs}
+                                label={planLabel(needs)}
+                                style={{ position: "absolute", top: -7, right: -5, zIndex: 25, boxShadow: "0 0 0 2px #fff" }}
+                              />
+                            )}
                             <span className={styles.layoutChoiceThumb}>
                               {settings.layout === layout && <span className={styles.layoutCheck}>{ICONS.check}</span>}
-                              {locked && (
-                                <PlanBadge
-                                  plan={needs}
-                                  label={planLabel(needs)}
-                                  style={{ position: "absolute", top: 4, left: 4, zIndex: 1 }}
-                                />
-                              )}
                               <LayoutPreview layout={layout} height={72} />
                             </span>
                             {tl[layout] ?? layout}
