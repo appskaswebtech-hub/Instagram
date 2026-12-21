@@ -236,9 +236,10 @@ export default function Dashboard() {
 
   const connectUrl = `/instagram/connect?shop=${encodeURIComponent(shop)}`;
   const steps = [
-    { done: instagram.connected, title: t.step1Title, body: t.step1Body },
-    { done: feeds.length > 0, title: t.step2Title, body: t.step2Body },
-    { done: themeStepDone, title: t.step3Title, body: t.step3Body },
+    // Order: connect, add the block to the theme, then create a feed.
+    { id: "connect", done: instagram.connected, title: t.step1Title, body: t.step1Body },
+    { id: "theme", done: themeStepDone, title: t.step3Title, body: t.step3Body },
+    { id: "feed", done: feeds.length > 0, title: t.step2Title, body: t.step2Body },
   ];
   const doneCount = steps.filter((step) => step.done).length;
   const activeIndex = steps.findIndex((step) => !step.done);
@@ -417,17 +418,17 @@ export default function Dashboard() {
                   <p>{step.body}</p>
                   {index === activeIndex && (
                     <div className={styles.stepActions}>
-                      {index === 0 && (
+                      {step.id === "connect" && (
                         <s-button href={connectUrl} target="_top" variant="primary" icon="connect">
                           {t.connectButton}
                         </s-button>
                       )}
-                      {index === 1 && (
+                      {step.id === "feed" && (
                         <Link to="/app/feeds/new" className={styles.primaryButton}>
                           {t.step2Title}
                         </Link>
                       )}
-                      {index === 2 && (
+                      {step.id === "theme" && (
                         <>
                           <s-button
                             href={addBlockUrl}
