@@ -9,7 +9,7 @@ import {
   refreshInstagramStories,
 } from "../instagram.server";
 import { getVisibleCustomMedia } from "../custom-media.server";
-import { getFeedByIdOrDefault, mobileFeedSettings } from "../feed.server";
+import { getFeedByIdOrDefault, mobileFeedSettings, withSharedHeading } from "../feed.server";
 import { resolveMediaUrl } from "../uploads.server";
 import { getCachedPlanHandle, getPostLimitForPlan } from "../plan-limits.server";
 import { canUseProductTagging } from "../product-tags.server";
@@ -48,7 +48,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // one, including every block added before multi-feed support, get the
   // shop's default feed.
   const requestedFeedId = new URL(request.url).searchParams.get("feed");
-  const [customMedia, firstPosts, feed, planHandle, account, popup] = await Promise.all([
+  const [customMedia, firstPosts, storedFeed, planHandle, account, popup] = await Promise.all([
     getVisibleCustomMedia(session.shop),
     getInstagramPosts(session.shop),
     getFeedByIdOrDefault(session.shop, requestedFeedId),
@@ -56,6 +56,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     getInstagramAccount(session.shop),
     getPopupSettings(session.shop),
   ]);
+  // Title/subtitle are shared by both devices (older feeds may have them on one only).
+  const feed = storedFeed ? withSharedHeading(storedFeed) : storedFeed;
 
   // Media is served from Instagram's CDN; renew its expiring URLs (waits
   // briefly only if some have already expired).

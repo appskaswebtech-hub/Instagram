@@ -1,7 +1,30 @@
+{%- comment -%}
+  Instagram feed block. Layout, posts and styling come from the InstaGallery
+  app; the few settings below (title and margins) can be tweaked per block in
+  the theme editor. Empty / "Use app setting" keeps what the app has.
+{%- endcomment -%}
+{%- liquid
+  assign s = block.settings
+  assign margin_style = ''
+  if s.margin_top > 0
+    assign margin_style = margin_style | append: 'margin-top:' | append: s.margin_top | append: 'px;'
+  endif
+  if s.margin_bottom > 0
+    assign margin_style = margin_style | append: 'margin-bottom:' | append: s.margin_bottom | append: 'px;'
+  endif
+  if s.margin_side > 0
+    assign margin_style = margin_style | append: 'margin-left:' | append: s.margin_side | append: 'px;margin-right:' | append: s.margin_side | append: 'px;width:auto;'
+  endif
+-%}
 <div
   id="instafeed-{{ block.id }}"
   class="instafeed-widget"
-  data-feed-id="{{ block.settings.feed_id | strip | escape }}"
+  data-feed-id="{{ s.feed_id | strip | escape }}"
+  {%- if s.title != blank %} data-title="{{ s.title | strip | escape }}"{% endif %}
+  {%- if s.title_color != blank %} data-title-color="{{ s.title_color }}"{% endif %}
+  {%- if s.title_size > 0 %} data-title-size="{{ s.title_size }}"{% endif %}
+  {%- if s.title_align != 'app' %} data-title-align="{{ s.title_align }}"{% endif %}
+  {%- if margin_style != blank %} style="{{ margin_style }}"{% endif %}
   {{ block.shopify_attributes }}
 >
   <p>Loading Instagram posts…</p>
@@ -18,8 +41,84 @@
     {
       "type": "text",
       "id": "feed_id",
-      "label": "Feed ID", 
+      "label": "Feed ID",
       "info": "Leave empty to show your default feed. To show another feed, copy its Feed ID from the app's Feeds page."
+    },
+    {
+      "type": "paragraph",
+      "content": "Layout, posts and design are set in the InstaGallery app. Settings below only change this block."
+    },
+    {
+      "type": "header",
+      "content": "Title"
+    },
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Title",
+      "info": "Leave empty to use the title from the app."
+    },
+    {
+      "type": "color",
+      "id": "title_color",
+      "label": "Title color"
+    },
+    {
+      "type": "range",
+      "id": "title_size",
+      "label": "Title size",
+      "min": 0,
+      "max": 60,
+      "step": 1,
+      "unit": "px",
+      "default": 0,
+      "info": "0 uses the size from the app."
+    },
+    {
+      "type": "select",
+      "id": "title_align",
+      "label": "Title alignment",
+      "options": [
+        { "value": "app", "label": "Use app setting" },
+        { "value": "left", "label": "Left" },
+        { "value": "center", "label": "Center" },
+        { "value": "right", "label": "Right" }
+      ],
+      "default": "app"
+    },
+    {
+      "type": "header",
+      "content": "Feed margins"
+    },
+    {
+      "type": "range",
+      "id": "margin_top",
+      "label": "Top margin",
+      "min": 0,
+      "max": 100,
+      "step": 2,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "margin_bottom",
+      "label": "Bottom margin",
+      "min": 0,
+      "max": 100,
+      "step": 2,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "margin_side",
+      "label": "Side margin",
+      "min": 0,
+      "max": 100,
+      "step": 2,
+      "unit": "px",
+      "default": 0
     }
   ]
 }

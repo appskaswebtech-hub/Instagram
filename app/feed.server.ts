@@ -1,4 +1,4 @@
-import { DEVICE_SHARED_KEYS } from "./feed-settings";
+import { DEVICE_SHARED_KEYS, mergeSharedHeading } from "./feed-settings";
 import prisma from "./db.server";
 import { resolveMediaUrl } from "./uploads.server";
 
@@ -309,6 +309,21 @@ function withoutSharedKeys<T extends Record<string, unknown>>(values: T) {
   const copy: Record<string, unknown> = { ...values };
   for (const key of DEVICE_SHARED_KEYS) delete copy[key];
   return copy as Partial<T>;
+}
+
+/**
+ * The feed with its heading (title/subtitle text and switches) shared by both
+ * devices: feeds saved before the heading was shared may still have it set
+ * on one device only (see mergeSharedHeading).
+ */
+export function withSharedHeading<F extends { mobileSettings: string | null; title: string | null; showTitle: boolean; subtitle: string | null; showSubtitle: boolean }>(feed: F): F {
+  let mobile: Record<string, unknown> | null = null;
+  try {
+    mobile = feed.mobileSettings ? (JSON.parse(feed.mobileSettings) as Record<string, unknown>) : null;
+  } catch {
+    mobile = null;
+  }
+  return { ...feed, ...mergeSharedHeading(feed, mobile as Parameters<typeof mergeSharedHeading>[1]) };
 }
 
 /**

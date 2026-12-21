@@ -1466,6 +1466,21 @@
           feed = Object.assign({}, feed, feed.mobile);
         }
         if (forcedLayout) feed.layout = forcedLayout;
+        // Theme editor overrides from the block settings (title only; empty
+        // values keep the app's settings).
+        var themeTitle = (root.getAttribute('data-title') || '').trim();
+        if (themeTitle) {
+          feed.title = themeTitle;
+          feed.showTitle = true;
+        }
+        var themeTitleColor = root.getAttribute('data-title-color');
+        if (themeTitleColor) feed.titleColor = themeTitleColor;
+        var themeTitleSize = parseInt(root.getAttribute('data-title-size') || '', 10);
+        if (themeTitleSize > 0) feed.titleSize = themeTitleSize;
+        var themeTitleAlign = root.getAttribute('data-title-align');
+        if (themeTitleAlign === 'left' || themeTitleAlign === 'center' || themeTitleAlign === 'right') {
+          feed.titleAlign = themeTitleAlign;
+        }
         // Plan check for layouts the theme forces (e.g. the floating embed):
         // not included in the plan -> the floating bubble hides, others show a Grid.
         if (Array.isArray(data.allowedLayouts) && data.allowedLayouts.indexOf(feed.layout) === -1) {

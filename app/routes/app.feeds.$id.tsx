@@ -11,7 +11,7 @@ import {
   type FeedBuilderInput,
 } from "../feed.server";
 import type { FeedEditorInput } from "../feed.server";
-import { DEVICE_SHARED_KEYS } from "../feed-settings";
+import { DEVICE_SHARED_KEYS, mergeSharedHeading } from "../feed-settings";
 import {
   getAllInstagramPosts,
   ensureFreshInstagramMedia,
@@ -129,11 +129,14 @@ type StoredFeed = Omit<BuilderSettings, "title" | "subtitle" | "customCss"> & {
 type DeviceSettings = { desktop: BuilderSettings; mobile: BuilderSettings };
 
 function toDeviceSettings(feed: StoredFeed): DeviceSettings {
-  const desktop = toSettings(feed);
+  let desktop = toSettings(feed);
   let mobile = desktop;
   if (feed.mobileSettings) {
     try {
-      mobile = { ...desktop, ...(JSON.parse(feed.mobileSettings) as Partial<BuilderSettings>) };
+      const saved = JSON.parse(feed.mobileSettings) as Partial<BuilderSettings>;
+      mobile = { ...desktop, ...saved };
+      // The heading is shared now; older feeds may have it on one device only.
+      desktop = { ...desktop, ...mergeSharedHeading(desktop, saved) };
     } catch {
       // Unreadable: phones use the desktop settings.
     }
