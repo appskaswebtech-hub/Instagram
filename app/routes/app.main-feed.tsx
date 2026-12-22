@@ -577,26 +577,7 @@ export default function Index() {
           aria-label={t.connectionAriaLabel}
         >
           <div className={styles.connectionInfo}>
-            <div className={styles.instagramMark} aria-hidden="true">
-              <svg
-                viewBox="0 0 24 24"
-                width="25"
-                height="25"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-              >
-                <rect x="3" y="3" width="18" height="18" rx="5" />
-                <circle cx="12" cy="12" r="4" />
-                <circle
-                  cx="17.5"
-                  cy="6.5"
-                  r="1"
-                  fill="currentColor"
-                  stroke="none"
-                />
-              </svg>
-            </div>
+            <img className={styles.instagramMark} src="/app-logo.png" alt="" width={48} height={48} />
             <div className={styles.connectionCopy}>
               <div className={styles.connectionTitle}>
                 <h2>

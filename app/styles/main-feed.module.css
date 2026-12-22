@@ -129,22 +129,14 @@
   gap: 16px;
   min-width: 0;
 }
+/* App logo (public/app-logo.png). */
 .instagramMark {
-  display: grid;
-  place-items: center;
+  display: block;
   flex-shrink: 0;
   width: 48px;
   height: 48px;
-  color: #fff;
-  border-radius: 13px;
-  background: linear-gradient(
-    35deg,
-    #feda75 0%,
-    #fa7e1e 20%,
-    #d62976 50%,
-    #962fbf 75%,
-    #4f5bd5 100%
-  );
+  border-radius: 12px;
+  object-fit: cover;
 }
 .connectionCopy {
   min-width: 0;

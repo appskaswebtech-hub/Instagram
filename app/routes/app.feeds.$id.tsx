@@ -569,6 +569,8 @@ export default function FeedBuilder() {
   const [step, setStep] = useState<Step>("setup");
   const [device, setDevice] = useState<Device>("mobile");
   const [mirrorMobile, setMirrorMobile] = useState(false);
+  // Set when the merchant tries more posts than their plan allows.
+  const [postsCapped, setPostsCapped] = useState(false);
   const [upgrade, setUpgrade] = useState<UpgradePrompt>(null);
   // Every setting below is edited for the device picked in the Mobile /
   // Desktop switch; switching shows that device's own values.
@@ -742,6 +744,9 @@ export default function FeedBuilder() {
     // Scattered: posts per row on phones; desktop is a fixed 3-column design.
     (settings.layout === "scattered" && device === "mobile");
   const maxPosts = Math.min(MAX_FEED_POSTS, data.postLimit);
+  // The plan that raises the post limit (Free -> Basic, Basic -> Pro).
+  const currentPlan = normalizePlan(data.plan);
+  const nextPlan = currentPlan === "free" ? "basic" : currentPlan === "basic" ? "pro" : null;
   const showCustomText = settings.showTitle || settings.showSubtitle;
   // Highlight rows only apply on phones; on desktop it scrolls sideways.
   const usesRows =
@@ -813,12 +818,7 @@ export default function FeedBuilder() {
 
       <header className={styles.topBar}>
         <div className={styles.feedTitle}>
-          <span className={styles.logo} aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <rect x="3" y="3" width="18" height="18" rx="5" />
-              <circle cx="12" cy="12" r="4" />
-            </svg>
-          </span>
+          <img className={styles.logo} src="/app-logo.png" alt="" width={26} height={26} />
           <span>{settings.name}</span>
         </div>
         <nav className={styles.steps} aria-label={t.pageTitle}>
@@ -1062,14 +1062,29 @@ export default function FeedBuilder() {
                           type="number"
                           className={styles.input}
                           min={1}
-                          max={maxPosts}
+                          // No max attribute below the app cap, so the arrow keys can
+                          // go past the plan limit and show the upgrade suggestion.
+                          max={nextPlan ? undefined : maxPosts}
                           value={settings.postsLimit}
                           onChange={(event) => {
                             const n = Math.round(Number(event.currentTarget.value));
-                            if (Number.isFinite(n)) update("postsLimit", Math.min(maxPosts, Math.max(1, n)));
+                            if (!Number.isFinite(n)) return;
+                            if (nextPlan) setPostsCapped(n > maxPosts);
+                            update("postsLimit", Math.min(maxPosts, Math.max(1, n)));
                           }}
                         />
                         <span className={styles.help}>{interpolate(t.numberOfPostsHelp, { max: maxPosts })}</span>
+                        {nextPlan && (postsCapped || settings.postsLimit > maxPosts) && (
+                          <div className={styles.upsell} role="status">
+                            <div>
+                              <strong>{t.postsUpgradeTitle}</strong>
+                              {interpolate(nextPlan === "basic" ? t.postsUpgradeBasic : t.postsUpgradePro, { max: maxPosts })}
+                            </div>
+                            <button type="button" className={styles.upsellButton} onClick={() => navigate("/app/billing")}>
+                              {interpolate(tp.upgradeTo, { plan: planLabel(nextPlan) })}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
 

@@ -49,16 +49,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* App logo (public/app-logo.png). */
 .logo {
+  display: block;
   width: 26px;
   height: 26px;
   flex: none;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  background: var(--brand-gradient);
+  border-radius: 7px;
+  object-fit: cover;
 }
 .steps {
   display: inline-flex;
@@ -917,4 +915,46 @@
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
+}
+
+/* ---------- Upgrade suggestion (more posts than the plan allows) ---------- */
+.upsell {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid #e6d8f5;
+  border-radius: 12px;
+  background: #faf6fe;
+  color: #4a3a5c;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.upsell div {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.upsell strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+}
+.upsellButton {
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 9px;
+  background: var(--brand-gradient);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.upsellButton:hover {
+  filter: brightness(1.06);
 }

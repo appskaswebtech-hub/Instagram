@@ -278,13 +278,7 @@ export default function Dashboard() {
         <section className={styles.card} aria-labelledby="setup-heading">
           <div className={styles.cardHeader}>
             <div className={styles.cardTitle}>
-              <span className={styles.cardIcon} aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="3" width="18" height="18" rx="5" />
-                  <circle cx="12" cy="12" r="4" />
-                  <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
-                </svg>
-              </span>
+              <img className={styles.cardIcon} src="/app-logo.png" alt="" width={34} height={34} />
               <h2 id="setup-heading">{t.setupAccountHeading}</h2>
             </div>
           </div>

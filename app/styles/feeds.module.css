@@ -103,15 +103,13 @@
   align-items: center;
   gap: 10px;
 }
+/* App logo (public/app-logo.png). */
 .cardIcon {
+  display: block;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  background: var(--brand-gradient);
+  border-radius: 9px;
+  object-fit: cover;
   flex: none;
 }
 
