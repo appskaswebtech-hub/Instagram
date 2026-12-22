@@ -18,7 +18,7 @@ import PageFooter from "../components/PageFooter";
 import PlanBadge from "../components/PlanBadge";
 import UpgradeModal, { type UpgradePrompt } from "../components/UpgradeModal";
 import { getCachedPlanHandle } from "../plan-limits.server";
-import { canUseLayout, layoutPlan, normalizePlan } from "../plans";
+import { canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
 import styles from "../styles/feeds.module.css";
 import feedsStyles from "../styles/feeds.module.css?inline";
 
@@ -85,6 +85,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const t = getDictionary(locale, "layouts");
   const formData = await request.formData();
   const layout = normalizeLayout(formData.get("layout"));
+  // Not launched yet: stay on the gallery.
+  if (isComingSoon(layout)) {
+    const url = new URL(request.url);
+    return redirect(`/app/feeds/new${url.search}`);
+  }
   // Layouts above the shop's plan go to Billing instead.
   if (!canUseLayout(layout, await getCachedPlanHandle(session.shop))) {
     const url = new URL(request.url);
@@ -125,6 +130,7 @@ export default function NewFeedPage() {
 
   const planLabel = (p: string) => (p === "pro" ? tp.badgePro : tp.badgeBasic);
   const choose = (layout: string) => {
+    if (isComingSoon(layout)) return;
     if (!canUseLayout(layout, plan)) {
       setUpgrade({ layout: t[layout] ?? layout, plan: layoutPlan(layout) as "basic" | "pro" });
       return;
@@ -179,33 +185,38 @@ export default function NewFeedPage() {
         <div className={styles.layoutGrid}>
           {layouts.map((layout) => {
             const isPending = pendingLayout === layout;
-            const locked = !canUseLayout(layout, plan);
+            const soon = isComingSoon(layout);
+            const locked = !soon && !canUseLayout(layout, plan);
             const needs = layoutPlan(layout);
             return (
               <button
                 key={layout}
                 type="button"
-                className={styles.layoutCard}
-                disabled={Boolean(pendingLayout)}
+                className={`${styles.layoutCard} ${soon ? styles.layoutCardSoon : ""}`}
+                disabled={soon || Boolean(pendingLayout)}
+                aria-disabled={soon || undefined}
                 onClick={() => choose(layout)}
-                title={t[`${layout}Desc`]}
+                title={soon ? t.comingSoon : t[`${layout}Desc`]}
               >
                 <div className={styles.layoutPreview}>
-                  {/* Not on the shop's plan: preview a little faded. */}
-                  <div className={locked ? styles.layoutPreviewLocked : undefined}>
+                  {/* Not on the shop's plan, or not launched yet: preview faded. */}
+                  <div className={locked || soon ? styles.layoutPreviewLocked : undefined}>
                     <LayoutPreview layout={layout} images={images} height={270} header profile={profile} />
                   </div>
-                  <span
-                    className={`${styles.useLayout} ${isPending ? styles.useLayoutVisible : ""}`}
-                  >
-                    {isPending ? t.creating : locked ? interpolate(tp.upgradeTo, { plan: planLabel(needs) }) : t.useLayout}
-                    {!isPending && <span aria-hidden="true">→</span>}
-                  </span>
+                  {!soon && (
+                    <span
+                      className={`${styles.useLayout} ${isPending ? styles.useLayoutVisible : ""}`}
+                    >
+                      {isPending ? t.creating : locked ? interpolate(tp.upgradeTo, { plan: planLabel(needs) }) : t.useLayout}
+                      {!isPending && <span aria-hidden="true">→</span>}
+                    </span>
+                  )}
                 </div>
                 <div className={styles.layoutInfo}>
                   <div className={styles.layoutName}>
                     {t[layout]}
                     {POPULAR.has(layout) && <span className={styles.badge}>{t.popular}</span>}
+                    {soon && <span className={styles.soonBadge}>{t.comingSoon}</span>}
                     {locked && <PlanBadge plan={needs} label={planLabel(needs)} style={{ marginLeft: "auto" }} />}
                   </div>
                 </div>

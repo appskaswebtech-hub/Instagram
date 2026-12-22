@@ -887,3 +887,34 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ---------- Layouts not launched yet ---------- */
+.layoutChoiceSoon {
+  cursor: default;
+  color: var(--muted);
+}
+.layoutChoiceSoon .layoutChoiceThumb {
+  opacity: 0.5;
+}
+.layoutChoiceSoon:hover .layoutChoiceThumb {
+  border-color: var(--border);
+}
+/* Same top-right corner as the plan badges. */
+.layoutSoonBadge {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff4e0;
+  color: #8a5a00;
+  box-shadow: 0 0 0 2px #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}

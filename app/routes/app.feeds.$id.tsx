@@ -26,7 +26,7 @@ import {
   setCustomMediaPinned,
 } from "../custom-media.server";
 import { getCachedPlanHandle, getPostLimitForPlan } from "../plan-limits.server";
-import { canUseLayout, layoutPlan, normalizePlan } from "../plans";
+import { canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
 import PlanBadge from "../components/PlanBadge";
 import UpgradeModal, { type UpgradePrompt } from "../components/UpgradeModal";
 import {
@@ -991,16 +991,22 @@ export default function FeedBuilder() {
                     <span className={styles.label}>{t.moreLayouts}</span>
                     <div className={styles.layoutStrip}>
                       {LAYOUTS.map((layout) => {
-                        const locked = !canUseLayout(layout, data.plan);
+                        // Not launched yet: labelled and not selectable (a feed that
+                        // already uses it keeps it).
+                        const soon = isComingSoon(layout) && settings.layout !== layout;
+                        const locked = !soon && !canUseLayout(layout, data.plan);
                         const needs = layoutPlan(layout);
                         return (
                           <button
                             key={layout}
                             type="button"
-                            className={`${styles.layoutChoice} ${settings.layout === layout ? styles.layoutChoiceActive : ""}`}
+                            className={`${styles.layoutChoice} ${settings.layout === layout ? styles.layoutChoiceActive : ""} ${soon ? styles.layoutChoiceSoon : ""}`}
                             aria-pressed={settings.layout === layout}
+                            disabled={soon}
+                            title={soon ? tl.comingSoon : undefined}
                             onClick={() => chooseLayout(layout)}
                           >
+                            {soon && <span className={styles.layoutSoonBadge}>{tl.comingSoon}</span>}
                             {/* Plan badge on the same top-right corner of every locked
                                 card, outside the thumbnail so it covers none of the preview. */}
                             {locked && (

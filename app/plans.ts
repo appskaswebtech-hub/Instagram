@@ -61,6 +61,17 @@ export const ALL_LAYOUTS = [
 ] as const;
 
 /**
+ * Layouts shown with a "Coming soon" label in the admin and not selectable
+ * for new choices. Feeds that already use one keep working on the storefront.
+ * Remove a layout from this list to launch it.
+ */
+const COMING_SOON_LAYOUTS = new Set(["split", "scattered", "shop_grid", "shop_slider", "floating"]);
+
+export function isComingSoon(layout: string): boolean {
+  return COMING_SOON_LAYOUTS.has(layout);
+}
+
+/**
  * Pro-only features: the product popup editor ("Product tagging posts") and
  * the product page posts block ("Show posts on product pages").
  */

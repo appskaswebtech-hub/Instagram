@@ -518,6 +518,32 @@
 .layoutCard:focus-visible .layoutPreviewLocked {
   opacity: 0.7;
 }
+/* Not launched yet: no lift on hover, plain cursor, "Coming soon" label. */
+.layoutCardSoon:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.layoutCardSoon:hover {
+  transform: none;
+  border-color: var(--border);
+  box-shadow: none;
+}
+.layoutCardSoon:hover .layoutPreviewLocked {
+  opacity: 0.5;
+}
+.soonBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #fff4e0;
+  color: #8a5a00;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
 .useLayout {
   position: absolute;
   left: 50%;
