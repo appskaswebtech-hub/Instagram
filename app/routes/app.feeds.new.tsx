@@ -126,7 +126,8 @@ export default function NewFeedPage() {
   const pendingLayout =
     navigation.state !== "idle" ? navigation.formData?.get("layout") : null;
 
-  const layouts: readonly string[] = TABS[tab];
+  // Coming-soon layouts last, after the Pro ones.
+  const layouts: readonly string[] = [...TABS[tab].filter((l) => !isComingSoon(l)), ...TABS[tab].filter(isComingSoon)];
 
   const planLabel = (p: string) => (p === "pro" ? tp.badgePro : tp.badgeBasic);
   const choose = (layout: string) => {

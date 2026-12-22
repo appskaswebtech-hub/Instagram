@@ -747,6 +747,8 @@ export default function FeedBuilder() {
   // The plan that raises the post limit (Free -> Basic, Basic -> Pro).
   const currentPlan = normalizePlan(data.plan);
   const nextPlan = currentPlan === "free" ? "basic" : currentPlan === "basic" ? "pro" : null;
+  // Advanced settings come with Basic and Pro.
+  const advancedLocked = currentPlan === "free";
   const showCustomText = settings.showTitle || settings.showSubtitle;
   // Highlight rows only apply on phones; on desktop it scrolls sideways.
   const usesRows =
@@ -990,7 +992,8 @@ export default function FeedBuilder() {
                     </div>
                     <span className={styles.label}>{t.moreLayouts}</span>
                     <div className={styles.layoutStrip}>
-                      {LAYOUTS.map((layout) => {
+                      {/* Coming-soon layouts last, after the Pro ones. */}
+                      {[...LAYOUTS.filter((l) => !isComingSoon(l)), ...LAYOUTS.filter(isComingSoon)].map((layout) => {
                         // Not launched yet: labelled and not selectable (a feed that
                         // already uses it keeps it).
                         const soon = isComingSoon(layout) && settings.layout !== layout;
@@ -1405,9 +1408,26 @@ export default function FeedBuilder() {
                 </details>
 
                 {/* ----- Advanced ----- */}
+                {/* Basic and Pro only: Free shops see the options but can't change them. */}
                 <details className={`${styles.section} ${styles.collapsible}`}>
-                  <summary>{t.advancedSection}</summary>
-                  <div className={styles.collapsibleBody}>
+                  <summary>
+                    <span className={styles.summaryTitle}>
+                      {t.advancedSection}
+                      {advancedLocked && <PlanBadge plan="basic" label={planLabel("basic")} />}
+                    </span>
+                  </summary>
+                  {advancedLocked && (
+                    <div className={styles.upsell} style={{ margin: "12px 0 4px" }} role="status">
+                      <div>{t.advancedLocked}</div>
+                      <button type="button" className={styles.upsellButton} onClick={() => navigate("/app/billing")}>
+                        {interpolate(tp.upgradeTo, { plan: planLabel("basic") })}
+                      </button>
+                    </div>
+                  )}
+                  <fieldset
+                    className={`${styles.collapsibleBody} ${styles.plainFieldset} ${advancedLocked ? styles.lockedFields : ""}`}
+                    disabled={advancedLocked}
+                  >
                     {settings.layout !== "floating" && (
                       <div className={styles.subsection} style={{ borderTop: "none", paddingTop: 0 }}>
                         <h4 className={styles.subheading}>{t.backgroundHeading}</h4>
@@ -1526,7 +1546,7 @@ export default function FeedBuilder() {
                       />
                       <span className={styles.help}>{t.customCssHelp}</span>
                     </div>
-                  </div>
+                  </fieldset>
                 </details>
               </>
             )}
