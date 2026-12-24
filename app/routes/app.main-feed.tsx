@@ -31,7 +31,10 @@ import {
 import LayoutPreview from "../components/LayoutPreview";
 import PlanBadge from "../components/PlanBadge";
 import UpgradeModal, { type UpgradePrompt } from "../components/UpgradeModal";
-import { canUseAdvancedSettings, canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
+import LayoutPreviewModal from "../components/LayoutPreviewModal";
+import type { PreviewPost, PreviewSettings } from "../components/FeedPreview";
+import type { PreviewProfile } from "../components/LayoutPreview";
+import { PLAN_POST_LIMITS, canUseAdvancedSettings, canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import { resolveMediaUrl } from "../uploads.server";
 import { getThemeStatus } from "../theme-status.server";
@@ -137,8 +140,21 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     target: "newAppsSection",
   });
 
+  // Header of the layout preview popup, like the storefront's profile row.
+  const count = (value: number | null | undefined, word: string, sample: string) =>
+    value === null || value === undefined ? sample : `${new Intl.NumberFormat(locale).format(value)} ${word}`;
+  const previewProfile: PreviewProfile = {
+    name: instagramAccount?.username ?? "yourstore",
+    avatar: instagramAccount?.profilePictureUrl ? resolveMediaUrl(instagramAccount.profilePictureUrl) : null,
+    followers: count(instagramAccount?.followersCount, tLayouts.followersWord, tLayouts.sampleFollowers),
+    posts: count(instagramAccount?.mediaCount, tLayouts.postsWord, tLayouts.samplePosts),
+    follow: tLayouts.follow,
+    title: tLayouts.defaultTitle,
+  };
+
   return {
     shop: session.shop,
+    previewProfile,
     locale,
     t,
     tc,
@@ -348,12 +364,15 @@ export default function Index() {
     feedMeta,
     justCreated,
     themeSetup,
+    previewProfile,
   } = useLoaderData<typeof loader>();
 
   const shopify = useAppBridge();
   const navigate = useNavigate();
   // Clicking a layout above the plan opens the "Unlock <layout>" popup.
   const [upgrade, setUpgrade] = useState<UpgradePrompt>(null);
+  // Clicking an available layout also opens a storefront preview of it.
+  const [previewLayout, setPreviewLayout] = useState<string | null>(null);
   // Posts to show / size / fit / shape are Basic+ ("Advanced settings").
   const advancedAllowed = canUseAdvancedSettings(plan);
   const isSubmitting = ["loading", "submitting"].includes(fetcher.state);
@@ -519,6 +538,34 @@ export default function Index() {
     .filter((url): url is string => Boolean(url))
     .slice(0, 8);
 
+  // Layout preview popup: the feed's saved look with the clicked layout,
+  // using the posts the storefront would show (visible, capped by the plan).
+  const previewPosts: PreviewPost[] = posts
+    .filter((post) => !post.hidden)
+    .slice(0, PLAN_POST_LIMITS[normalizePlan(plan)])
+    .map((post) => ({
+      key: post.id,
+      thumb: post.thumbnailUrl ?? (post.mediaType === "VIDEO" ? null : post.mediaUrl),
+      isVideo: post.mediaType === "VIDEO",
+      productCount: post.productTags.length,
+      caption: post.caption ?? null,
+      likeCount: post.likeCount ?? null,
+      commentsCount: post.commentsCount ?? null,
+    }));
+  const previewSettingsFor = (layout: string | null, mobile: boolean): PreviewSettings | null => {
+    if (!layout) return null;
+    const base = feed as unknown as PreviewSettings & { mobileSettings?: string | null };
+    let overrides: Partial<PreviewSettings> = {};
+    if (mobile && base.mobileSettings) {
+      try {
+        overrides = JSON.parse(base.mobileSettings) as Partial<PreviewSettings>;
+      } catch {
+        overrides = {};
+      }
+    }
+    return { ...base, ...overrides, layout };
+  };
+
   const syncPosts = () =>
     fetcher.submit({ intent: "sync" }, { method: "POST" });
 
@@ -551,6 +598,15 @@ export default function Index() {
   return (
     <s-page heading={t.pageTitle} inlineSize="large">
       <style>{feedStyles}</style>
+      <LayoutPreviewModal
+        layoutName={previewLayout ? interpolate(t.layoutPreviewTitle, { layout: tLayouts[previewLayout] ?? previewLayout }) : null}
+        desktop={previewSettingsFor(previewLayout, false)}
+        mobile={previewSettingsFor(previewLayout, true)}
+        posts={previewPosts}
+        profile={previewProfile}
+        t={t}
+        onClose={() => setPreviewLayout(null)}
+      />
       <UpgradeModal
         prompt={upgrade}
         tp={tPlans}
@@ -940,6 +996,9 @@ export default function Index() {
                       const needsLabel = needs === "pro" ? tPlans.badgePro : tPlans.badgeBasic;
                       const locked = !soon && !canUseLayout(layout, plan);
                       return (
+                      // Locked tiles: the radio is disabled, so the label takes the click
+                      // that opens the upgrade popup (keyboard users get the title hint).
+                      // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
                       <label
                         key={layout}
                         className={`${styles.layoutOption} ${soon || (locked && !current) ? styles.layoutOptionLocked : ""} ${locked && !current ? styles.layoutOptionUpgrade : ""}`}
@@ -959,6 +1018,8 @@ export default function Index() {
                           value={layout}
                           defaultChecked={current}
                           disabled={!current && (soon || locked)}
+                          // A click (or Space) on an available layout also opens its preview.
+                          onClick={() => setPreviewLayout(layout)}
                         />
                         {soon ? (
                           <span className={styles.layoutSoonBadge}>{tLayouts.comingSoon}</span>
