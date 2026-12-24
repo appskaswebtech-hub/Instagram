@@ -59,6 +59,7 @@ function SettingRow({
   details,
   checked,
   onChange,
+  comingSoon,
 }: {
   iconPath: string;
   heading: string;
@@ -66,9 +67,11 @@ function SettingRow({
   details: string;
   checked: boolean;
   onChange: () => void;
+  /** Label text: the option isn't live on the storefront yet (switch disabled). */
+  comingSoon?: string;
 }) {
   return (
-    <div className={styles.row}>
+    <div className={`${styles.row} ${comingSoon ? styles.rowSoon : ""}`}>
       <div className={styles.rowInfo}>
         <div className={styles.rowIcon} aria-hidden="true">
           <svg
@@ -85,14 +88,21 @@ function SettingRow({
           </svg>
         </div>
         <div className={styles.rowCopy}>
-          <h2>{heading}</h2>
+          <h2>
+            {heading}
+            {comingSoon && <span className={styles.soonBadge}>{comingSoon}</span>}
+          </h2>
           <p>
             <strong>{label}</strong>
           </p>
           <p>{details}</p>
         </div>
       </div>
-      <s-switch checked={checked} onChange={onChange}></s-switch>
+      {comingSoon ? (
+        <s-switch checked={false} disabled></s-switch>
+      ) : (
+        <s-switch checked={checked} onChange={onChange}></s-switch>
+      )}
     </div>
   );
 }
@@ -173,6 +183,7 @@ export default function Settings() {
             onChange={() =>
               toggle("showLoadingAnimation", settings.showLoadingAnimation)
             }
+            comingSoon={t.comingSoon}
           />
 
           <SettingRow
@@ -184,6 +195,7 @@ export default function Settings() {
             onChange={() =>
               toggle("linkToOriginalPost", settings.linkToOriginalPost)
             }
+            comingSoon={t.comingSoon}
           />
 
           <SettingRow
@@ -195,6 +207,7 @@ export default function Settings() {
             onChange={() =>
               toggle("showSliderPreviews", settings.showSliderPreviews)
             }
+            comingSoon={t.comingSoon}
           />
 
           <SettingRow

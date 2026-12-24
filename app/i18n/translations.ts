@@ -43,6 +43,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       heroSubtitle:
         "Control how your media feed behaves on the storefront. Changes apply immediately, no need to republish your theme.",
       loadingHeading: "Loading behavior",
+      comingSoon: "Coming soon",
       loadingLabel: "Show feed loading animation",
       loadingDetails:
         "Show an animation when loading the feed. Recommended when the feed is on the top of the page.",
@@ -353,6 +354,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       heroSubtitle:
         "Legen Sie fest, wie sich Ihr Medien-Feed im Shop verhält. Änderungen werden sofort übernommen, ein erneutes Veröffentlichen Ihres Themes ist nicht nötig.",
       loadingHeading: "Ladeverhalten",
+      comingSoon: "Demnächst",
       loadingLabel: "Ladeanimation für den Feed anzeigen",
       loadingDetails:
         "Zeigt beim Laden des Feeds eine Animation an. Empfohlen, wenn sich der Feed oben auf der Seite befindet.",
@@ -664,6 +666,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       heroSubtitle:
         "Controla cómo se comporta tu feed de contenido en la tienda. Los cambios se aplican de inmediato, no es necesario volver a publicar tu tema.",
       loadingHeading: "Comportamiento de carga",
+      comingSoon: "Próximamente",
       loadingLabel: "Mostrar animación de carga del feed",
       loadingDetails:
         "Muestra una animación mientras se carga el feed. Recomendado cuando el feed está en la parte superior de la página.",
@@ -975,6 +978,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       heroSubtitle:
         "Contrôlez le comportement de votre flux multimédia sur la boutique. Les modifications s'appliquent immédiatement, aucune republication du thème n'est nécessaire.",
       loadingHeading: "Comportement du chargement",
+      comingSoon: "Bientôt disponible",
       loadingLabel: "Afficher l'animation de chargement du flux",
       loadingDetails:
         "Affiche une animation pendant le chargement du flux. Recommandé lorsque le flux se trouve en haut de la page.",
@@ -1286,6 +1290,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       heroSubtitle:
         "Controlla il comportamento del tuo feed multimediale sul negozio. Le modifiche vengono applicate immediatamente, non è necessario ripubblicare il tema.",
       loadingHeading: "Comportamento del caricamento",
+      comingSoon: "Prossimamente",
       loadingLabel: "Mostra l'animazione di caricamento del feed",
       loadingDetails:
         "Mostra un'animazione durante il caricamento del feed. Consigliato quando il feed si trova in cima alla pagina.",
