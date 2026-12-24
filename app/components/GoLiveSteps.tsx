@@ -27,6 +27,7 @@ export default function GoLiveSteps({
   needsReconnect,
   username,
   themeDone,
+  canMarkDone = true,
   connectUrl,
   addBlockUrl,
   onThemeDone,
@@ -38,6 +39,8 @@ export default function GoLiveSteps({
   needsReconnect: boolean;
   username: string | null;
   themeDone: boolean;
+  /** Show "I've added it" (only when the theme can't be checked). */
+  canMarkDone?: boolean;
   connectUrl: string;
   addBlockUrl: string;
   onThemeDone: () => void;
@@ -105,7 +108,7 @@ export default function GoLiveSteps({
                           <s-button href={addBlockUrl} target="_top" variant="primary" icon="theme-edit" onClick={onThemeDone}>
                             {t.addToThemeButton}
                           </s-button>
-                          {!step.done && <s-button onClick={onThemeDone}>{t.step3MarkDone}</s-button>}
+                          {!step.done && canMarkDone && <s-button onClick={onThemeDone}>{t.step3MarkDone}</s-button>}
                         </>
                       )}
                     </div>

@@ -9,6 +9,7 @@ import {
 } from "../instagram.server";
 import prisma from "../db.server";
 import { resolveMediaUrl } from "../uploads.server";
+import { getThemeStatus } from "../theme-status.server";
 import { getPreviewImages, listFeeds } from "../feed.server";
 import { getDictionary, resolveLocale } from "../i18n/resolve.server";
 import { interpolate } from "../i18n/format";
@@ -37,7 +38,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, admin } = await authenticate.admin(request);
   const locale = await resolveLocale(session.shop, request);
 
-  const [account, feeds, images, plan, feedbackGiven, shopName, postCount, customCount, tagCount] = await Promise.all([
+  const [account, feeds, images, plan, feedbackGiven, shopName, postCount, customCount, tagCount, themeStatus] = await Promise.all([
     // Also refreshes the profile picture shown on the account card (cached).
     refreshInstagramProfile(session.shop),
     listFeeds(session.shop),
@@ -54,6 +55,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     prisma.instagramPost.count({ where: { shop: session.shop } }).catch(() => 0),
     prisma.customMedia.count({ where: { shop: session.shop } }).catch(() => 0),
     prisma.productTag.count({ where: { shop: session.shop } }).catch(() => 0),
+    // Is the block / embed really in the live theme? null if unknown.
+    getThemeStatus(admin.graphql),
   ]);
 
   // eslint-disable-next-line no-undef
@@ -96,6 +99,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     })),
     images,
     stats: { media: postCount + customCount, tagged: tagCount },
+    themeStatus,
+    themeEditorUrl: `https://${session.shop}/admin/themes/current/editor`,
     t: getDictionary(locale, "dashboard"),
     tf: getDictionary(locale, "feeds"),
     tl: getDictionary(locale, "layouts"),
@@ -173,6 +178,8 @@ export default function Dashboard() {
     feeds,
     images,
     stats,
+    themeStatus,
+    themeEditorUrl,
     t,
     tf,
     tl,
@@ -244,7 +251,13 @@ export default function Dashboard() {
 
   const connectUrl = `/instagram/connect?shop=${encodeURIComponent(shop)}`;
   // "Get InstaGallery live in 2 steps" shows until both steps are done.
-  const goLiveDone = instagram.connected && themeStepDone;
+  // The live theme tells us whether the block is added; without read_themes
+  // (not approved yet) we fall back to the merchant's "I've added it" click.
+  const themeKnown = themeStatus !== null;
+  const blockAdded = themeKnown ? themeStatus.blockAdded : themeStepDone;
+  const embedEnabled = themeKnown && themeStatus.embedEnabled;
+  const goLiveDone = instagram.connected && blockAdded;
+  const stepsReady = themeKnown || themeStepChecked;
 
   return (
     <s-page heading="InstaGallery" inlineSize="large">
@@ -277,13 +290,14 @@ export default function Dashboard() {
         </div>
 
         {/* ---------- Get live in 2 steps (until done) ---------- */}
-        {themeStepChecked && !goLiveDone && (
+        {stepsReady && !goLiveDone && (
           <GoLiveSteps
             t={t}
             connected={instagram.connected}
             needsReconnect={instagram.connected && instagram.needsReconnect}
             username={instagram.connected ? instagram.username : null}
-            themeDone={themeStepDone}
+            themeDone={blockAdded}
+            canMarkDone={!themeKnown}
             connectUrl={connectUrl}
             addBlockUrl={addBlockUrl}
             onThemeDone={markThemeStepDone}
@@ -374,25 +388,50 @@ export default function Dashboard() {
 
               <section className={styles.overviewCard} aria-labelledby="theme-heading">
                 <div className={styles.accountMeta}>
-                  <strong id="theme-heading">{t.themeLabel}</strong>
+                  <strong id="theme-heading">
+                    {t.themeLabel}
+                    {themeKnown && (
+                      <span className={`${styles.statusPill} ${blockAdded ? styles.pillSuccess : styles.pillWarning}`}>
+                        {blockAdded ? t.themeAddedPill : t.themeNotAddedPill}
+                      </span>
+                    )}
+                  </strong>
                   <span>{t.themeBody}</span>
                 </div>
                 <div className={styles.setupActions}>
-                  <s-button href={addBlockUrl} target="_top" icon="theme-edit" onClick={markThemeStepDone}>
-                    {t.addToThemeButton}
-                  </s-button>
+                  {/* Added: open the editor to move or edit it. Not added: add it. */}
+                  {blockAdded && themeKnown ? (
+                    <s-button href={themeEditorUrl} target="_top" icon="theme-edit">
+                      {t.openThemeEditorButton}
+                    </s-button>
+                  ) : (
+                    <s-button href={addBlockUrl} target="_top" variant="primary" icon="theme-edit" onClick={markThemeStepDone}>
+                      {t.addToThemeButton}
+                    </s-button>
+                  )}
                   <s-button href={storefrontUrl} target="_blank" icon="view">
                     {t.previewStoreButton}
                   </s-button>
                 </div>
                 <div className={styles.embedRow}>
                   <div className={styles.accountMeta}>
-                    <strong>{t.embedLabel}</strong>
+                    <strong>
+                      {t.embedLabel}
+                      {embedEnabled && (
+                        <span className={`${styles.statusPill} ${styles.pillSuccess}`}>{t.embedOnPill}</span>
+                      )}
+                    </strong>
                     <span>{t.embedBody}</span>
                   </div>
-                  <s-button href={enableEmbedUrl} target="_top" icon="toggle-on">
-                    {t.enableEmbedButton}
-                  </s-button>
+                  {embedEnabled ? (
+                    <s-button href={themeEditorUrl + "?context=apps"} target="_top" icon="settings">
+                      {t.openThemeEditorButton}
+                    </s-button>
+                  ) : (
+                    <s-button href={enableEmbedUrl} target="_top" icon="toggle-on">
+                      {t.enableEmbedButton}
+                    </s-button>
+                  )}
                 </div>
               </section>
             </div>
