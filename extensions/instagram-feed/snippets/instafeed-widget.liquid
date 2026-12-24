@@ -12,6 +12,7 @@
 {% endcomment %}
 {{ 'instafeed.css' | asset_url | stylesheet_tag }}
 <script>
+  window.InstafeedLogo = '{{ "app-logo.png" | asset_url }}';
   window.InstafeedQueue = window.InstafeedQueue || [];
   window.InstafeedQueue.push(['{{ root_id | escape }}', '{{ force_layout | default: "" | escape }}']);
 </script>

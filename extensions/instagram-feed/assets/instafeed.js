@@ -286,6 +286,15 @@
       collection: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>',
     };
 
+    // App logo (assets/app-logo.png, URL set by the snippet); the Instagram
+    // glyph if it is missing.
+    function logoMarkup() {
+      var url = window.InstafeedLogo;
+      return url
+        ? '<img class="instafeed-logo-img" src="' + String(url).replace(/"/g, "&quot;") + '" alt="" aria-hidden="true">'
+        : ICONS.instagram;
+    }
+
     function el(tag, className, text) {
       var node = document.createElement(tag);
       if (className) node.className = className;
@@ -843,7 +852,7 @@
       var isInstagramPost = String(post.id || '').indexOf('custom-') !== 0;
       if (isInstagramPost) {
         var avatar = el('span', 'instafeed-ig-avatar');
-        avatar.innerHTML = ICONS.instagram;
+        avatar.innerHTML = logoMarkup();
         header.appendChild(avatar);
         header.appendChild(el('span', 'instafeed-modal-header-title', 'Instagram'));
       } else {
@@ -927,7 +936,7 @@
         return img;
       }
       var empty = el('span', 'instafeed-profile-avatar instafeed-profile-avatar--empty');
-      empty.innerHTML = ICONS.instagram;
+      empty.innerHTML = logoMarkup();
       return empty;
     }
 
@@ -1556,7 +1565,7 @@
           floating.appendChild(thumb);
           var igBadge = document.createElement('span');
           igBadge.className = 'instafeed-floating-badge';
-          igBadge.innerHTML = ICONS.instagram;
+          igBadge.innerHTML = logoMarkup();
           floating.appendChild(igBadge);
           floating.addEventListener('click', function () {
             renderPopup(posts[0], 0);
