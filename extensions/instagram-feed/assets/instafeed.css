@@ -1,9 +1,15 @@
 /* InstaGallery storefront styles (theme app extension asset). */
+/* No frame by default: the bordered card only shows when the feed's
+   Background is "Bordered card" (instafeed-bg-frame, set by the script). */
 .instafeed-widget {
+  --instafeed-px: 0px;
   position: relative;
   box-sizing: border-box;
   width: 100%;
   padding: var(--instafeed-pt, 28px) var(--instafeed-px, 28px) var(--instafeed-pb, 28px);
+}
+.instafeed-widget.instafeed-bg-frame {
+  --instafeed-px: 28px;
   border-radius: 18px;
   border: 1.5px solid transparent;
   background:
@@ -55,6 +61,8 @@
   box-shadow: none;
 }
 .instafeed-widget.instafeed-bg-color {
+  --instafeed-px: 28px;
+  border-radius: 18px;
   background: var(--instafeed-bg, #fff);
   border: none;
   box-shadow: none;

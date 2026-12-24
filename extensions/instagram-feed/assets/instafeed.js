@@ -1519,6 +1519,7 @@
         var background = isFloating ? 'frame' : (feed.background || 'transparent');
         root.classList.toggle('instafeed-bg-transparent', background === 'transparent');
         root.classList.toggle('instafeed-bg-color', background === 'color');
+        root.classList.toggle('instafeed-bg-frame', background === 'frame');
         if (background === 'color') root.style.setProperty('--instafeed-bg', feed.bgColor || '#ffffff');
         applyCustomCss(feed.customCss);
         root.classList.toggle('instafeed-layout-stories', feed.layout === 'stories');
