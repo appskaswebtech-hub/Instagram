@@ -72,8 +72,8 @@ export default function PrivacyPolicy() {
 
       <h2>Contact</h2>
       <p>
-        Questions about this policy can be sent to{" "}
-        <a href="mailto:instagallery01@gmail.com">instagallery01@gmail.com</a>.
+        For questions about this policy, or support with the app, email{" "}
+        <a href="mailto:apps.kaswebtech@gmail.com">apps.kaswebtech@gmail.com</a>.
       </p>
     </LegalPage>
   );

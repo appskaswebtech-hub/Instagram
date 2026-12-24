@@ -249,7 +249,7 @@ export default function Billing() {
           </div>
         </header>
 
-        {billingError ? (
+        {billingError && (
           <div className={`${styles.notice} ${styles.criticalNotice}`}>
             <div className={styles.noticeIcon} aria-hidden="true">
               <svg
@@ -271,56 +271,7 @@ export default function Billing() {
               <p>{billingError}</p>
             </div>
           </div>
-        ) : (
-          <div className={styles.planSummary}>
-            <div className={styles.summaryInfo}>
-              <div className={styles.summaryIcon} aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="m9 12 2 2 4-4"></path>
-                  <circle cx="12" cy="12" r="10"></circle>
-                </svg>
-              </div>
-              <div>
-                <div className={styles.summaryTitle}>
-                  <span className={styles.summaryLabel}>{t.currentPlanLabel}</span>
-                  <h2>{activePlan?.name}</h2>
-                  {activePlanHandle !== "free" && (
-                    <span className={styles.activeBadge}>
-                      <span aria-hidden="true" />
-                      {t.activeBadge}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-            <p className={styles.summaryDetails}>
-              {activePlanHandle === "free"
-                ? t.summaryFreePrompt
-                : periodEndLabel
-                  ? interpolate(t.summaryActiveWithDate, {
-                      plan: activePlan?.name ?? "",
-                      date: periodEndLabel,
-                    })
-                  : interpolate(t.summaryActiveNoDate, {
-                      plan: activePlan?.name ?? "",
-                    })}
-            </p>
-          </div>
         )}
-
-        <div className={styles.sectionHeading}>
-          <h2>{t.availablePlansHeading}</h2>
-          <p>{t.availablePlansSubtitle}</p>
-        </div>
 
         <div className={styles.planGrid}>
           {plans.map((plan) => {
@@ -358,6 +309,37 @@ export default function Billing() {
                   <span className={styles.period}>{plan.period}</span>
                 </div>
                 <p className={styles.description}>{plan.description}</p>
+                <div className={styles.planForm}>
+                  <fetcher.Form method="post">
+                    <input type="hidden" name="plan" value={plan.handle} />
+                    <button
+                      type="submit"
+                      className={`${styles.chooseButton} ${
+                        isCurrentPlan
+                          ? styles.currentButton
+                          : plan.handle === "pro"
+                            ? styles.primaryButton
+                            : plan.handle === "basic"
+                              ? styles.basicButton
+                              : ""
+                      }`}
+                      disabled={isCurrentPlan || isSubmitting}
+                      aria-busy={isSubmitting}
+                    >
+                      {isSubmitting && !isCurrentPlan && (
+                        <span className={styles.spinner} aria-hidden="true" />
+                      )}
+                      {isCurrentPlan
+                        ? t.currentPlanButton
+                        : interpolate(t.chooseButton, { plan: plan.name })}
+                    </button>
+                  </fetcher.Form>
+                  {isCurrentPlan && plan.handle !== "free" && periodEndLabel && (
+                    <p className={styles.renewNote}>
+                      {interpolate(t.summaryActiveWithDate, { plan: plan.name, date: periodEndLabel })}
+                    </p>
+                  )}
+                </div>
                 <ul className={styles.features}>
                   {plan.features.map((feature) => (
                     <li key={feature}>
@@ -377,30 +359,6 @@ export default function Billing() {
                     </li>
                   ))}
                 </ul>
-                <div className={styles.planForm}>
-                  <fetcher.Form method="post">
-                    <input type="hidden" name="plan" value={plan.handle} />
-                    <button
-                      type="submit"
-                      className={`${styles.chooseButton} ${
-                        isCurrentPlan
-                          ? styles.currentButton
-                          : plan.handle === "pro"
-                            ? styles.primaryButton
-                            : ""
-                      }`}
-                      disabled={isCurrentPlan || isSubmitting}
-                      aria-busy={isSubmitting}
-                    >
-                      {isSubmitting && !isCurrentPlan && (
-                        <span className={styles.spinner} aria-hidden="true" />
-                      )}
-                      {isCurrentPlan
-                        ? t.currentPlanButton
-                        : interpolate(t.chooseButton, { plan: plan.name })}
-                    </button>
-                  </fetcher.Form>
-                </div>
               </div>
             );
           })}

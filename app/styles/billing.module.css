@@ -263,7 +263,7 @@
   border-color: var(--accent);
   box-shadow:
     0 0 0 1px var(--accent),
-    0 5px 20px #79459412;
+    0 8px 24px #7945941a;
 }
 .cardHeader {
   display: flex;
@@ -345,17 +345,17 @@
 .features {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin: 22px 0 26px;
+  gap: 13px;
+  margin: 26px 0 4px;
   padding: 0;
   list-style: none;
 }
 .features li {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  font-size: 12px;
-  line-height: 1.6;
+  gap: 9px;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 .features svg {
   flex-shrink: 0;
@@ -363,9 +363,13 @@
   color: var(--accent);
 }
 .planForm {
-  margin-top: auto;
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
+  margin-top: 22px;
+}
+.renewNote {
+  margin-top: 8px !important;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
 }
 .chooseButton {
   display: flex;
@@ -373,14 +377,14 @@
   justify-content: center;
   gap: 8px;
   width: 100%;
-  min-height: 39px;
-  padding: 9px 12px;
+  min-height: 46px;
+  padding: 10px 14px;
   border: 1px solid var(--edge);
-  border-radius: 9px;
+  border-radius: 10px;
   background: #fff;
   color: var(--accent);
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -392,17 +396,27 @@
   box-shadow: 0 2px 7px #66367f0d;
 }
 .primaryButton {
-  border-color: #9e398f;
-  background: linear-gradient(115deg, #793bb4, #b92c81 65%, #c43c61);
+  border-color: transparent;
+  background: linear-gradient(110deg, #6a2bb0, #a3238a 55%, #c8344f);
   color: #fff;
-  box-shadow: 0 3px 9px #962fbf1a;
+  box-shadow: 0 4px 12px #962fbf2e;
 }
 .primaryButton:hover:not(:disabled) {
-  background: linear-gradient(115deg, #692c9f, #a92170 65%, #bd3657);
+  background: linear-gradient(110deg, #5c219c, #921b7c 55%, #b72c46);
+}
+.basicButton {
+  border-color: transparent;
+  background: #b0185f;
+  color: #fff;
+  box-shadow: 0 4px 12px #b0185f2e;
+}
+.basicButton:hover:not(:disabled) {
+  background: #9b1253;
 }
 .currentButton {
-  background: var(--soft);
-  color: var(--accent);
+  border-color: #d9c2f0;
+  background: #f0e4fc;
+  color: #6b2fa6;
 }
 .chooseButton:disabled {
   cursor: default;
