@@ -30,6 +30,7 @@ import {
 } from "../feed.server";
 import LayoutPreview from "../components/LayoutPreview";
 import PlanBadge from "../components/PlanBadge";
+import UpgradeModal, { type UpgradePrompt } from "../components/UpgradeModal";
 import { canUseAdvancedSettings, canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import { resolveMediaUrl } from "../uploads.server";
@@ -351,6 +352,8 @@ export default function Index() {
 
   const shopify = useAppBridge();
   const navigate = useNavigate();
+  // Clicking a layout above the plan opens the "Unlock <layout>" popup.
+  const [upgrade, setUpgrade] = useState<UpgradePrompt>(null);
   // Posts to show / size / fit / shape are Basic+ ("Advanced settings").
   const advancedAllowed = canUseAdvancedSettings(plan);
   const isSubmitting = ["loading", "submitting"].includes(fetcher.state);
@@ -548,6 +551,15 @@ export default function Index() {
   return (
     <s-page heading={t.pageTitle} inlineSize="large">
       <style>{feedStyles}</style>
+      <UpgradeModal
+        prompt={upgrade}
+        tp={tPlans}
+        onClose={() => setUpgrade(null)}
+        onUpgrade={() => {
+          setUpgrade(null);
+          navigate("/app/billing");
+        }}
+      />
       <div className={styles.workspace}>
         <div className={styles.pageHeader}>
           <div>
@@ -930,8 +942,16 @@ export default function Index() {
                       return (
                       <label
                         key={layout}
-                        className={`${styles.layoutOption} ${soon || (locked && !current) ? styles.layoutOptionLocked : ""}`}
+                        className={`${styles.layoutOption} ${soon || (locked && !current) ? styles.layoutOptionLocked : ""} ${locked && !current ? styles.layoutOptionUpgrade : ""}`}
                         title={soon ? tLayouts.comingSoon : locked ? interpolate(tPlans.upgradeTo, { plan: needsLabel }) : undefined}
+                        onClick={
+                          locked && !current && needs !== "free"
+                            ? (event) => {
+                                event.preventDefault();
+                                setUpgrade({ layout: tLayouts[layout] ?? layout, plan: needs });
+                              }
+                            : undefined
+                        }
                       >
                         <input
                           type="radio"

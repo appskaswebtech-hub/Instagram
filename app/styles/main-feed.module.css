@@ -1176,6 +1176,12 @@
 .layoutOptionLocked .layoutTile {
   opacity: 0.55;
 }
+.layoutOptionUpgrade {
+  cursor: pointer;
+}
+.layoutOptionUpgrade:hover .layoutTile {
+  opacity: 0.75;
+}
 .layoutOptionLocked:hover .layoutTile {
   border-color: #e5dced;
   background: inherit;
