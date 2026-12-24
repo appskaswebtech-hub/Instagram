@@ -257,8 +257,8 @@ export const translations: Record<Locale, Record<string, any>> = {
       planFreePeriod: "forever",
       planFreeDescription: "A simple way to get started with your Instagram gallery.",
       planFreeFeatures: [
-        "Up to 5 posts",
-        "Grid layout",
+        "Up to 20 posts",
+        "Grid and Slider layouts",
         "Upload from your computer",
         "Add media via URL",
         "Sync your Instagram feed",
@@ -269,7 +269,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       planBasicPeriod: "per month",
       planBasicDescription: "More room to show your products and your latest content.",
       planBasicFeatures: [
-        "Up to 12 posts",
+        "Up to 50 posts",
         "Grid, Slider, Highlight, Coverflow and Masonry layouts",
         "Upload from computer, URL, or YouTube",
         "Full style customization",
@@ -560,8 +560,8 @@ export const translations: Record<Locale, Record<string, any>> = {
       planFreePeriod: "für immer",
       planFreeDescription: "Ein einfacher Einstieg für Ihre Instagram-Galerie.",
       planFreeFeatures: [
-        "Bis zu 5 Beiträge",
-        "Raster-Layout",
+        "Bis zu 20 Beiträge",
+        "Raster- und Slider-Layouts",
         "Upload vom Computer",
         "Medien per URL hinzufügen",
         "Instagram-Feed synchronisieren",
@@ -572,7 +572,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       planBasicPeriod: "pro Monat",
       planBasicDescription: "Mehr Platz, um Ihre Produkte und neuesten Inhalte zu zeigen.",
       planBasicFeatures: [
-        "Bis zu 12 Beiträge",
+        "Bis zu 50 Beiträge",
         "Raster-, Slider-, Highlight-, Coverflow- und Masonry-Layouts",
         "Upload vom Computer, per URL oder YouTube",
         "Vollständige Stilanpassung",
@@ -863,8 +863,8 @@ export const translations: Record<Locale, Record<string, any>> = {
       planFreePeriod: "para siempre",
       planFreeDescription: "Una forma sencilla de empezar con tu galería de Instagram.",
       planFreeFeatures: [
-        "Hasta 5 publicaciones",
-        "Diseño en cuadrícula",
+        "Hasta 20 publicaciones",
+        "Diseños Cuadrícula y Carrusel",
         "Subir desde tu computadora",
         "Agregar contenido por URL",
         "Sincronizar tu feed de Instagram",
@@ -875,7 +875,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       planBasicPeriod: "por mes",
       planBasicDescription: "Más espacio para mostrar tus productos y tu contenido más reciente.",
       planBasicFeatures: [
-        "Hasta 12 publicaciones",
+        "Hasta 50 publicaciones",
         "Diseños Cuadrícula, Carrusel, Destacado, Coverflow y Mosaico",
         "Subir desde computadora, URL o YouTube",
         "Personalización de estilo completa",
@@ -1166,8 +1166,8 @@ export const translations: Record<Locale, Record<string, any>> = {
       planFreePeriod: "pour toujours",
       planFreeDescription: "Un moyen simple de démarrer avec votre galerie Instagram.",
       planFreeFeatures: [
-        "Jusqu'à 5 publications",
-        "Mise en page grille",
+        "Jusqu'à 20 publications",
+        "Mises en page Grille et Carrousel",
         "Import depuis votre ordinateur",
         "Ajouter un média via une URL",
         "Synchroniser votre flux Instagram",
@@ -1178,7 +1178,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       planBasicPeriod: "par mois",
       planBasicDescription: "Plus d'espace pour présenter vos produits et votre contenu le plus récent.",
       planBasicFeatures: [
-        "Jusqu'à 12 publications",
+        "Jusqu'à 50 publications",
         "Mises en page Grille, Carrousel, Mise en avant, Coverflow et Mosaïque",
         "Import depuis l'ordinateur, une URL ou YouTube",
         "Personnalisation de style complète",
@@ -1468,8 +1468,8 @@ export const translations: Record<Locale, Record<string, any>> = {
       planFreePeriod: "per sempre",
       planFreeDescription: "Un modo semplice per iniziare con la tua galleria Instagram.",
       planFreeFeatures: [
-        "Fino a 5 post",
-        "Layout a griglia",
+        "Fino a 20 post",
+        "Layout Griglia e Slider",
         "Caricamento dal computer",
         "Aggiungi contenuti tramite URL",
         "Sincronizza il tuo feed Instagram",
@@ -1480,7 +1480,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       planBasicPeriod: "al mese",
       planBasicDescription: "Più spazio per mostrare i tuoi prodotti e i contenuti più recenti.",
       planBasicFeatures: [
-        "Fino a 12 post",
+        "Fino a 50 post",
         "Layout Griglia, Slider, In evidenza, Coverflow e Masonry",
         "Caricamento da computer, URL o YouTube",
         "Personalizzazione completa dello stile",
