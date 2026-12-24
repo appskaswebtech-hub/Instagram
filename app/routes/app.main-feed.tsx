@@ -198,7 +198,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       productCount: (previewTags.get(item.key) ?? tagsByPostKey.get(item.key) ?? []).length,
     }));
   const sharedFeed = feed ? withSharedHeading(feed) : null;
-  const previewDesktop = sharedFeed ? { ...sharedFeed, title: sharedFeed.title ?? "", subtitle: sharedFeed.subtitle ?? "" } : null;
+  // No feed saved yet: preview the look a new feed starts with.
+  const starterLook = {
+    ...DEFAULT_FEED,
+    title: tLayouts.defaultTitle,
+    showTitle: true,
+    profileAvatar: true,
+    profileName: true,
+    profileFollow: true,
+    profileFollowers: true,
+    profilePosts: true,
+  };
+  const previewDesktop = sharedFeed
+    ? { ...sharedFeed, title: sharedFeed.title ?? "", subtitle: sharedFeed.subtitle ?? "" }
+    : starterLook;
   const phone = sharedFeed ? mobileFeedSettings(sharedFeed) : null;
   const previewMobile = phone ? { ...phone, title: phone.title ?? "", subtitle: phone.subtitle ?? "" } : previewDesktop;
 
