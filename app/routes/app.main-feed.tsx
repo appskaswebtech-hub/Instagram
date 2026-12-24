@@ -28,6 +28,8 @@ import {
   type FeedInput,
 } from "../feed.server";
 import LayoutPreview from "../components/LayoutPreview";
+import PlanBadge from "../components/PlanBadge";
+import { canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import { resolveMediaUrl } from "../uploads.server";
 import {
@@ -113,6 +115,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const tSetup = getDictionary(locale, "themeSetup");
   const tEditor = getDictionary(locale, "feedEditor");
   const tLayouts = getDictionary(locale, "layouts");
+  const tPlans = getDictionary(locale, "plans");
 
   // Theme editor deep link: opens the merchant's live theme on the home page
   // with our app block (extensions/instagram-feed/blocks/instagram_feed.liquid)
@@ -134,6 +137,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     tSetup,
     tEditor,
     tLayouts,
+    tPlans,
+    plan: normalizePlan(planHandle),
     feedMeta: feed
       ? {
           id: feed.id,
@@ -313,6 +318,8 @@ export default function Index() {
     tSetup,
     tEditor,
     tLayouts,
+    tPlans,
+    plan,
     feedMeta,
     justCreated,
     themeSetup,
@@ -828,14 +835,39 @@ export default function Index() {
                         "list",
                         "floating",
                       ] as const
-                    ).map((layout) => (
-                      <label key={layout} className={styles.layoutOption}>
+                    ).map((layout) => {
+                      // Same labels as the feed builder: Basic/Pro on layouts above
+                      // the plan, "Coming soon" on unreleased ones. Neither can be
+                      // picked, except the layout the feed already uses.
+                      const current = feed.layout === layout;
+                      const soon = isComingSoon(layout) && !current;
+                      const needs = layoutPlan(layout);
+                      const needsLabel = needs === "pro" ? tPlans.badgePro : tPlans.badgeBasic;
+                      const locked = !soon && !canUseLayout(layout, plan);
+                      return (
+                      <label
+                        key={layout}
+                        className={`${styles.layoutOption} ${soon || (locked && !current) ? styles.layoutOptionLocked : ""}`}
+                        title={soon ? tLayouts.comingSoon : locked ? interpolate(tPlans.upgradeTo, { plan: needsLabel }) : undefined}
+                      >
                         <input
                           type="radio"
                           name="layout"
                           value={layout}
-                          defaultChecked={feed.layout === layout}
+                          defaultChecked={current}
+                          disabled={!current && (soon || locked)}
                         />
+                        {soon ? (
+                          <span className={styles.layoutSoonBadge}>{tLayouts.comingSoon}</span>
+                        ) : (
+                          locked && (
+                            <PlanBadge
+                              plan={needs}
+                              label={needsLabel}
+                              style={{ position: "absolute", top: -7, right: -5, zIndex: 2, boxShadow: "0 0 0 2px #fff" }}
+                            />
+                          )
+                        )}
                         <span className={styles.layoutTile}>
                           <span className={styles.layoutPreviewMini} aria-hidden="true">
                             <LayoutPreview
@@ -847,7 +879,8 @@ export default function Index() {
                           <span>{tLayouts[layout]}</span>
                         </span>
                       </label>
-                    ))}
+                      );
+                    })}
                   </div>
                 </fieldset>
                 <s-select

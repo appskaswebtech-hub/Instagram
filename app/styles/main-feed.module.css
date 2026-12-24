@@ -286,7 +286,9 @@
 .layoutOptions {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 14px 8px;
+  /* Room for the plan badges on the tile corners. */
+  padding-top: 8px;
 }
 .layoutOption {
   position: relative;
@@ -1105,4 +1107,35 @@
   margin-top: 4px !important;
   font-size: 12px;
   color: #9a8da5;
+}
+
+/* Layout tiles above the plan or not launched yet: faded, not selectable. */
+.layoutOptionLocked {
+  cursor: default;
+}
+.layoutOptionLocked .layoutTile {
+  opacity: 0.55;
+}
+.layoutOptionLocked:hover .layoutTile {
+  border-color: #e5dced;
+  background: inherit;
+}
+/* Same corner as the plan badges. */
+.layoutSoonBadge {
+  position: absolute;
+  top: -7px;
+  right: -5px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #fff4e0;
+  color: #8a5a00;
+  box-shadow: 0 0 0 2px #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
 }
