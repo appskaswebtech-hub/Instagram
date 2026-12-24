@@ -24,6 +24,8 @@ import {
 } from "../instagram.server";
 import {
   getFeedByIdOrDefault,
+  mobileFeedSettings,
+  withSharedHeading,
   saveFeed,
   updateFeedMeta,
   type FeedInput,
@@ -34,9 +36,11 @@ import UpgradeModal, { type UpgradePrompt } from "../components/UpgradeModal";
 import LayoutPreviewModal from "../components/LayoutPreviewModal";
 import type { PreviewPost, PreviewSettings } from "../components/FeedPreview";
 import type { PreviewProfile } from "../components/LayoutPreview";
-import { PLAN_POST_LIMITS, canUseAdvancedSettings, canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
-import { getCachedPlanHandle } from "../plan-limits.server";
+import { canUseAdvancedSettings, canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
+import { getCachedPlanHandle, getPostLimitForPlan } from "../plan-limits.server";
 import { resolveMediaUrl } from "../uploads.server";
+import { getCustomMedia } from "../custom-media.server";
+import { getYouTubeThumbnailUrl } from "../youtube";
 import { getThemeStatus } from "../theme-status.server";
 import {
   addCollectionTag,
@@ -140,6 +144,64 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     target: "newAppsSection",
   });
 
+  // Layout preview popup: the same data as the feed editor's preview -
+  // uploaded media then Instagram posts (pinned first, visible only, capped
+  // by the plan) and the feed's desktop / phone settings.
+  const byPinnedThenPosition = <T extends { pinned: boolean; position: number }>(a: T, b: T) =>
+    Number(b.pinned) - Number(a.pinned) || a.position - b.position;
+  const customMedia = await getCustomMedia(session.shop);
+  const previewCustom = [...customMedia]
+    .filter((item) => !item.hidden)
+    .sort(byPinnedThenPosition)
+    .map((item) => {
+      const isVideo = item.mediaType === "video";
+      return {
+        key: `custom-${item.id}`,
+        thumb: isVideo ? getYouTubeThumbnailUrl(item.url) : resolveMediaUrl(item.url),
+        isVideo,
+        caption: item.caption,
+        pinned: item.pinned,
+        likeCount: null as number | null,
+        commentsCount: null as number | null,
+      };
+    });
+  const previewInstagram = [...posts]
+    .filter((post) => !post.hidden)
+    .sort(byPinnedThenPosition)
+    .map((post) => ({
+      key: post.id,
+      thumb: post.thumbnailUrl
+        ? resolveMediaUrl(post.thumbnailUrl)
+        : post.mediaType === "VIDEO"
+          ? null
+          : resolveMediaUrl(post.mediaUrl),
+      isVideo: post.mediaType === "VIDEO",
+      caption: post.caption,
+      pinned: post.pinned,
+      likeCount: post.likeCount,
+      commentsCount: post.commentsCount,
+    }));
+  const previewTags = await getProductTagsForPosts(
+    session.shop,
+    previewCustom.map((item) => item.key),
+  );
+  const previewMedia = [...previewCustom, ...previewInstagram]
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned))
+    .slice(0, getPostLimitForPlan(planHandle))
+    .map((item) => ({
+      key: item.key,
+      thumb: item.thumb,
+      isVideo: item.isVideo,
+      caption: item.caption,
+      likeCount: item.likeCount,
+      commentsCount: item.commentsCount,
+      productCount: (previewTags.get(item.key) ?? tagsByPostKey.get(item.key) ?? []).length,
+    }));
+  const sharedFeed = feed ? withSharedHeading(feed) : null;
+  const previewDesktop = sharedFeed ? { ...sharedFeed, title: sharedFeed.title ?? "", subtitle: sharedFeed.subtitle ?? "" } : null;
+  const phone = sharedFeed ? mobileFeedSettings(sharedFeed) : null;
+  const previewMobile = phone ? { ...phone, title: phone.title ?? "", subtitle: phone.subtitle ?? "" } : previewDesktop;
+
   // Header of the layout preview popup, like the storefront's profile row.
   const count = (value: number | null | undefined, word: string, sample: string) =>
     value === null || value === undefined ? sample : `${new Intl.NumberFormat(locale).format(value)} ${word}`;
@@ -155,6 +217,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     shop: session.shop,
     previewProfile,
+    previewMedia,
+    previewDesktop,
+    previewMobile,
     locale,
     t,
     tc,
@@ -365,6 +430,9 @@ export default function Index() {
     justCreated,
     themeSetup,
     previewProfile,
+    previewMedia,
+    previewDesktop,
+    previewMobile,
   } = useLoaderData<typeof loader>();
 
   const shopify = useAppBridge();
@@ -538,32 +606,13 @@ export default function Index() {
     .filter((url): url is string => Boolean(url))
     .slice(0, 8);
 
-  // Layout preview popup: the feed's saved look with the clicked layout,
-  // using the posts the storefront would show (visible, capped by the plan).
-  const previewPosts: PreviewPost[] = posts
-    .filter((post) => !post.hidden)
-    .slice(0, PLAN_POST_LIMITS[normalizePlan(plan)])
-    .map((post) => ({
-      key: post.id,
-      thumb: post.thumbnailUrl ?? (post.mediaType === "VIDEO" ? null : post.mediaUrl),
-      isVideo: post.mediaType === "VIDEO",
-      productCount: post.productTags.length,
-      caption: post.caption ?? null,
-      likeCount: post.likeCount ?? null,
-      commentsCount: post.commentsCount ?? null,
-    }));
+  // Layout preview popup: the feed's saved look (as in the feed editor)
+  // with the clicked layout.
+  const previewPosts: PreviewPost[] = previewMedia;
   const previewSettingsFor = (layout: string | null, mobile: boolean): PreviewSettings | null => {
-    if (!layout) return null;
-    const base = feed as unknown as PreviewSettings & { mobileSettings?: string | null };
-    let overrides: Partial<PreviewSettings> = {};
-    if (mobile && base.mobileSettings) {
-      try {
-        overrides = JSON.parse(base.mobileSettings) as Partial<PreviewSettings>;
-      } catch {
-        overrides = {};
-      }
-    }
-    return { ...base, ...overrides, layout };
+    const base = mobile ? previewMobile : previewDesktop;
+    if (!layout || !base) return null;
+    return { ...(base as unknown as PreviewSettings), layout };
   };
 
   const syncPosts = () =>
