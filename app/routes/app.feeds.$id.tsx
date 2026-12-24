@@ -26,7 +26,7 @@ import {
   setCustomMediaPinned,
 } from "../custom-media.server";
 import { getCachedPlanHandle, getPostLimitForPlan } from "../plan-limits.server";
-import { canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
+import { ADVANCED_KEYS, canUseAdvancedSettings, canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
 import PlanBadge from "../components/PlanBadge";
 import UpgradeModal, { type UpgradePrompt } from "../components/UpgradeModal";
 import {
@@ -355,7 +355,8 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       ];
       const blocked = wanted.find(([layout, before]) => layout && layout !== before && !canUseLayout(layout, plan));
       if (blocked) return { intent, ok: false as const, lockedLayout: blocked[0] };
-      const saved = await saveFeedBuilder(shop, feedId, payload);
+      // Advanced settings are Basic+: on Free their stored values are kept.
+      const saved = await saveFeedBuilder(shop, feedId, payload, canUseAdvancedSettings(plan) ? [] : ADVANCED_KEYS);
       if (!saved) throw new Response("Feed not found", { status: 404 });
       return { intent, ok: true as const };
     }

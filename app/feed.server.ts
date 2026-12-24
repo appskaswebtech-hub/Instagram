@@ -61,6 +61,29 @@ export function getFeedById(shop: string, id: string) {
   return prisma.feed.findFirst({ where: { shop, id } });
 }
 
+/**
+ * The feed a theme block shows on the storefront: the block's Feed ID, or the
+ * default feed when it has none. Either way, a feed whose layout isn't in the
+ * shop's plan (e.g. a Basic Slider after moving to Free) is replaced: by the
+ * default feed if the plan includes its layout, otherwise by the first active
+ * feed the plan includes (desktop and phone layouts). No such feed: the
+ * chosen one (the proxy then shows its layout as Grid).
+ */
+export async function getStorefrontFeed(
+  shop: string,
+  id: string | null | undefined,
+  allowsLayout: (layout: string) => boolean,
+) {
+  const fits = (feed: { layout: string; mobileSettings: string | null }) =>
+    allowsLayout(feed.layout) && allowsLayout(mobileFeedSettings(feed)?.layout ?? feed.layout);
+  const requested = id ? await getFeedById(shop, id) : null;
+  if (requested && fits(requested)) return requested;
+  const feeds = await listFeeds(shop);
+  const chosen = requested ?? feeds[0] ?? null;
+  if (!chosen) return null;
+  return feeds.find((feed) => feed.status !== "paused" && fits(feed)) ?? chosen;
+}
+
 /** The feed with this id if it belongs to the shop, otherwise the default. */
 export async function getFeedByIdOrDefault(shop: string, id: string | null | undefined) {
   if (id) {
@@ -392,7 +415,13 @@ function sanitizeBuilderFields(raw: Partial<FeedBuilderInput>) {
 }
 
 /** Saves everything the feed builder edits, validating every field. */
-export async function saveFeedBuilder(shop: string, id: string, raw: Partial<FeedBuilderInput>) {
+export async function saveFeedBuilder(
+  shop: string,
+  id: string,
+  raw: Partial<FeedBuilderInput>,
+  /** Keys the plan doesn't allow changing: their stored values are kept. */
+  lockedKeys: readonly string[] = [],
+) {
   const feed = await getFeedById(shop, id);
   if (!feed) return null;
   const desktop = sanitizeBuilderFields(raw);
@@ -401,6 +430,15 @@ export async function saveFeedBuilder(shop: string, id: string, raw: Partial<Fee
     raw.mobileSettings && typeof raw.mobileSettings === "object"
       ? withoutSharedKeys(sanitizeBuilderFields({ ...raw, ...raw.mobileSettings }))
       : null;
+  if (lockedKeys.length) {
+    const storedMobile = mobileFeedSettings(feed) ?? feed;
+    const d = desktop as Record<string, unknown>;
+    const m = mobile as Record<string, unknown> | null;
+    for (const key of lockedKeys) {
+      if (key in d) d[key] = (feed as Record<string, unknown>)[key];
+      if (m && key in m) m[key] = (storedMobile as Record<string, unknown>)[key];
+    }
+  }
   return prisma.feed.update({
     where: { id: feed.id },
     data: {

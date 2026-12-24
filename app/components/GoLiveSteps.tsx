@@ -30,6 +30,7 @@ export default function GoLiveSteps({
   canMarkDone = true,
   connectUrl,
   addBlockUrl,
+  themeEditorUrl,
   onThemeDone,
 }: {
   /** The "dashboard" dictionary. */
@@ -43,6 +44,8 @@ export default function GoLiveSteps({
   canMarkDone?: boolean;
   connectUrl: string;
   addBlockUrl: string;
+  /** Opens the live theme in the editor (once the block is added). */
+  themeEditorUrl: string;
   onThemeDone: () => void;
 }) {
   const steps: { id: StepId; done: boolean; title: string; body: string }[] = [
@@ -56,7 +59,12 @@ export default function GoLiveSteps({
           ? interpolate(t.liveConnectedAs, { username: username ?? "" })
           : t.liveConnectBody,
     },
-    { id: "theme", done: themeDone, title: t.liveThemeTitle, body: t.liveThemeBody },
+    {
+      id: "theme",
+      done: themeDone,
+      title: t.liveThemeTitle,
+      body: themeDone ? t.liveThemeDoneBody : t.liveThemeBody,
+    },
   ];
   const doneCount = steps.filter((step) => step.done).length;
   const firstOpen = steps.find((step) => !step.done)?.id ?? null;
@@ -103,14 +111,19 @@ export default function GoLiveSteps({
                             {needsReconnect ? t.reconnectButton : t.liveConnectButton}
                           </s-button>
                         ))}
-                      {step.id === "theme" && (
-                        <>
-                          <s-button href={addBlockUrl} target="_top" variant="primary" icon="theme-edit" onClick={onThemeDone}>
-                            {t.addToThemeButton}
+                      {step.id === "theme" &&
+                        (step.done ? (
+                          <s-button href={themeEditorUrl} target="_top" icon="theme-edit">
+                            {t.openThemeEditorButton}
                           </s-button>
-                          {!step.done && canMarkDone && <s-button onClick={onThemeDone}>{t.step3MarkDone}</s-button>}
-                        </>
-                      )}
+                        ) : (
+                          <>
+                            <s-button href={addBlockUrl} target="_top" variant="primary" icon="theme-edit" onClick={onThemeDone}>
+                              {t.addToThemeButton}
+                            </s-button>
+                            {canMarkDone && <s-button onClick={onThemeDone}>{t.step3MarkDone}</s-button>}
+                          </>
+                        ))}
                     </div>
                   </div>
                 )}

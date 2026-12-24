@@ -72,6 +72,31 @@ export function isComingSoon(layout: string): boolean {
 }
 
 /**
+ * "Advanced settings" in the feed editor (background, video autoplay, media
+ * overlay, posts options, custom CSS): Basic and Pro. On Free the storefront
+ * uses these defaults instead of the saved values, which are kept for when
+ * the merchant upgrades again.
+ */
+export function canUseAdvancedSettings(plan: string | null | undefined): boolean {
+  return PLAN_RANK[normalizePlan(plan)] >= PLAN_RANK.basic;
+}
+
+export const ADVANCED_DEFAULTS = {
+  postsToShow: "own_posts",
+  postFit: "cover",
+  postShape: "rectangle",
+  postSize: "medium",
+  background: "transparent",
+  bgColor: "#ffffff",
+  videoPlay: "hover",
+  overlayLogo: true,
+  overlayContent: false,
+  customCss: "",
+} as const;
+
+export const ADVANCED_KEYS = Object.keys(ADVANCED_DEFAULTS) as (keyof typeof ADVANCED_DEFAULTS)[];
+
+/**
  * Pro-only features: the product popup editor ("Product tagging posts") and
  * the product page posts block ("Show posts on product pages").
  */

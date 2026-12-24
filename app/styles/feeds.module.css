@@ -453,6 +453,27 @@
   cursor: pointer;
   white-space: nowrap;
 }
+.syncTip {
+  align-self: stretch;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #e3cdf5;
+  border-radius: 10px;
+  background: #faf3ff;
+  color: #4a2a63;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.disabledButtonWrap {
+  display: inline-flex;
+  cursor: not-allowed;
+}
+.primaryButton.buttonDisabled,
+.secondaryButton.buttonDisabled {
+  opacity: 0.45;
+  pointer-events: none;
+  filter: grayscale(0.3);
+}
 .secondaryButton:hover {
   background: var(--soft);
 }
@@ -617,6 +638,20 @@
 .badgeBrand {
   background: #f3e8fb;
   color: var(--purple);
+}
+.badgeLive {
+  background: #e3f6ea;
+  color: #11733a;
+}
+.liveFeedNote {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid #f3d7a1;
+  border-radius: 10px;
+  background: #fff8e8;
+  color: #6b4a00;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 .badgeMuted {
   background: #f1f1f1;

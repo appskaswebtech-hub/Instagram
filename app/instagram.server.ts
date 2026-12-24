@@ -597,7 +597,39 @@ export function startInstagramMediaRefresher() {
   setTimeout(tick, 60 * 1000).unref?.();
 }
 
+// ---------- "New posts on Instagram" check ----------
+// Admin pages ask whether the account has posts the app hasn't synced yet,
+// to suggest a sync. One small request (newest 25 ids), cached a few
+// minutes per shop; any error counts as "nothing new".
+const NEW_POSTS_CACHE_MS = 3 * 60 * 1000;
+const newPostsCache = new Map<string, { at: number; count: number }>();
+
+export async function countUnsyncedInstagramPosts(shop: string): Promise<number> {
+  const cached = newPostsCache.get(shop);
+  if (cached && Date.now() - cached.at < NEW_POSTS_CACHE_MS) return cached.count;
+  try {
+    const account = await getInstagramAccount(shop);
+    if (!account || account.tokenExpiresAt < new Date()) return 0;
+    const params = new URLSearchParams({ fields: "id", limit: "25", access_token: account.accessToken });
+    const response = await fetch(`${INSTAGRAM_GRAPH_BASE}/v21.0/me/media?${params.toString()}`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!response.ok) return 0;
+    const json = (await response.json()) as { data?: { id: string }[] };
+    const ids = (json.data ?? []).map((node) => node.id);
+    const known = ids.length
+      ? await prisma.instagramPost.count({ where: { shop, igMediaId: { in: ids } } })
+      : 0;
+    const count = Math.max(0, ids.length - known);
+    newPostsCache.set(shop, { at: Date.now(), count });
+    return count;
+  } catch {
+    return 0;
+  }
+}
+
 export async function syncInstagramPosts(shop: string) {
+  newPostsCache.delete(shop);
   const account = await getInstagramAccount(shop);
   if (!account) {
     throw new Error(`No Instagram account connected for shop ${shop}`);

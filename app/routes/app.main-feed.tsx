@@ -20,6 +20,7 @@ import {
   setInstagramPostHidden,
   setInstagramPostsHiddenBulk,
   reorderInstagramPosts,
+  countUnsyncedInstagramPosts,
 } from "../instagram.server";
 import {
   getFeedByIdOrDefault,
@@ -29,9 +30,10 @@ import {
 } from "../feed.server";
 import LayoutPreview from "../components/LayoutPreview";
 import PlanBadge from "../components/PlanBadge";
-import { canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
+import { canUseAdvancedSettings, canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import { resolveMediaUrl } from "../uploads.server";
+import { getThemeStatus } from "../theme-status.server";
 import {
   addCollectionTag,
   addProductTag,
@@ -88,8 +90,11 @@ const DEFAULT_FEED: FeedInput = {
 const POSTS_PER_PAGE = 6;
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { session } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
 
+  const themeStatusPromise = getThemeStatus(admin.graphql, session.shop);
+  // Posts on Instagram that aren't synced yet (suggests "Sync now").
+  const newPostsPromise = countUnsyncedInstagramPosts(session.shop);
   const instagramAccount = await getInstagramAccount(session.shop);
   let posts = instagramAccount ? await getAllInstagramPosts(session.shop) : [];
   // Renew Instagram's expiring media URLs (waits briefly only if some expired).
@@ -116,6 +121,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const tEditor = getDictionary(locale, "feedEditor");
   const tLayouts = getDictionary(locale, "layouts");
   const tPlans = getDictionary(locale, "plans");
+  // null = couldn't read the theme (read_themes not approved yet): keep the steps.
+  const themeStatus = await themeStatusPromise;
+  const newPostCount = await newPostsPromise;
 
   // Theme editor deep link: opens the merchant's live theme on the home page
   // with our app block (extensions/instagram-feed/blocks/instagram_feed.liquid)
@@ -151,6 +159,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     themeSetup: {
       addBlockUrl: `https://${session.shop}/admin/themes/current/editor?${addBlockParams.toString()}`,
       storefrontUrl: `https://${session.shop}`,
+      editorUrl: `https://${session.shop}/admin/themes/current/editor`,
+      blockAdded: themeStatus?.blockAdded === true,
     },
     instagram: instagramAccount
       ? {
@@ -158,6 +168,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           username: instagramAccount.username,
           lastSyncedAt: instagramAccount.updatedAt.toISOString(),
           needsReconnect: instagramAccount.tokenExpiresAt < new Date(),
+          newPostCount,
         }
       : { connected: false as const },
     posts: posts.map((post) => ({
@@ -278,16 +289,29 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (intent === "saveFeed") {
     const feedId = formData.get("feedId") ? String(formData.get("feedId")) : null;
     const feedName = formData.get("feedName");
+    const planHandle = await getCachedPlanHandle(session.shop);
+    const current = await getFeedByIdOrDefault(session.shop, feedId);
+    const layout = String(formData.get("layout"));
+    // A layout above the plan can't be chosen (a feed already using one, e.g.
+    // after a downgrade, can still be saved unchanged).
+    if (layout !== current?.layout && !canUseLayout(layout, planHandle)) {
+      return { type: "error" as const, error: t.errorLayoutLocked };
+    }
+    // Advanced settings (posts to show, size, fit, shape) are Basic+: on Free
+    // the stored values are kept.
+    const advanced = canUseAdvancedSettings(planHandle);
+    const keep = (key: "postsToShow" | "postFit" | "postShape" | "postSize", fallback: string) =>
+      advanced || !current ? String(formData.get(key) ?? fallback) : current[key];
     const feed = await saveFeed(session.shop, {
-      postsToShow: String(formData.get("postsToShow")),
-      layout: String(formData.get("layout")),
+      postsToShow: keep("postsToShow", "own_posts"),
+      layout,
       title: String(formData.get("title") ?? ""),
       postSpacing: String(formData.get("postSpacing")),
       aspectRatio: String(formData.get("aspectRatio")),
-      postFit: String(formData.get("postFit")),
-      postShape: String(formData.get("postShape")),
+      postFit: keep("postFit", "cover"),
+      postShape: keep("postShape", "rectangle"),
       cornerRadius: Number(formData.get("cornerRadius")),
-      postSize: String(formData.get("postSize")),
+      postSize: keep("postSize", "medium"),
       rowsDesktop: Number(formData.get("rowsDesktop")),
       colsDesktop: Number(formData.get("colsDesktop")),
       rowsMobile: Number(formData.get("rowsMobile")),
@@ -327,6 +351,8 @@ export default function Index() {
 
   const shopify = useAppBridge();
   const navigate = useNavigate();
+  // Posts to show / size / fit / shape are Basic+ ("Advanced settings").
+  const advancedAllowed = canUseAdvancedSettings(plan);
   const isSubmitting = ["loading", "submitting"].includes(fetcher.state);
   const isSyncing = isSubmitting && fetcher.formData?.get("intent") === "sync";
   const isSaving =
@@ -458,6 +484,9 @@ export default function Index() {
       shopify.toast.show(fetcher.data.reason === "reconnect" ? t.syncReconnectToast : t.syncFailedToast, {
         isError: true,
       });
+    }
+    if (fetcher.data?.type === "error") {
+      shopify.toast.show(fetcher.data.error, { isError: true });
     }
     if (fetcher.data?.type === "saveFeed") {
       shopify.toast.show(t.toastFeedSaved);
@@ -659,6 +688,45 @@ export default function Index() {
           </div>
         </section>
 
+        {/* Always a reminder to sync; the bigger banner below when new posts are found. */}
+        {instagram.connected &&
+          !instagram.needsReconnect &&
+          (instagram.newPostCount === 0 || fetcher.data?.type === "sync") && (
+            <div className={styles.syncTip} role="note">
+              <s-icon type="info" size="small" />
+              <span>{t.syncTip}</span>
+              <button type="button" className={styles.syncTipButton} onClick={syncPosts} disabled={isSubmitting}>
+                {isSyncing ? "…" : t.syncButton}
+              </button>
+            </div>
+          )}
+
+        {instagram.connected &&
+          !instagram.needsReconnect &&
+          instagram.newPostCount > 0 &&
+          fetcher.data?.type !== "sync" && (
+            <div className={`${styles.inlineBanner} ${styles.infoBanner}`} role="status">
+              <strong>{t.newPostsHeading}</strong>
+              <span>
+                {interpolate(t.newPostsBody, {
+                  count: instagram.newPostCount,
+                  username: instagram.username,
+                })}
+              </span>
+              <div className={styles.bannerActions}>
+                <s-button
+                  variant="primary"
+                  icon="refresh"
+                  onClick={syncPosts}
+                  disabled={isSubmitting}
+                  {...(isSyncing ? { loading: true } : {})}
+                >
+                  {t.newPostsButton}
+                </s-button>
+              </div>
+            </div>
+          )}
+
         {instagram.connected && instagram.needsReconnect && (
           <div className={`${styles.inlineBanner} ${styles.warningBanner}`}>
             <strong>{t.reconnectBannerHeading}</strong>
@@ -706,18 +774,29 @@ export default function Index() {
         >
           <div className={styles.themeSetupHeader}>
             <div>
-              <h2 id="theme-setup-heading">{tSetup.heading}</h2>
-              <p>{tSetup.subtitle}</p>
+              <h2 id="theme-setup-heading" className={styles.themeSetupTitle}>
+                {tSetup.heading}
+                {themeSetup.blockAdded && (
+                  <span className={styles.themeAddedPill}>{tSetup.addedPill}</span>
+                )}
+              </h2>
+              <p>{themeSetup.blockAdded ? tSetup.addedSubtitle : tSetup.subtitle}</p>
             </div>
             <div className={styles.themeSetupActions}>
-              <s-button
-                href={themeSetup.addBlockUrl}
-                target="_top"
-                variant="primary"
-                icon="theme-edit"
-              >
-                {tSetup.addButton}
-              </s-button>
+              {themeSetup.blockAdded ? (
+                <s-button href={themeSetup.editorUrl} target="_top" icon="theme-edit">
+                  {tSetup.openEditorButton}
+                </s-button>
+              ) : (
+                <s-button
+                  href={themeSetup.addBlockUrl}
+                  target="_top"
+                  variant="primary"
+                  icon="theme-edit"
+                >
+                  {tSetup.addButton}
+                </s-button>
+              )}
               <s-button
                 href={themeSetup.storefrontUrl}
                 target="_blank"
@@ -743,19 +822,21 @@ export default function Index() {
             </div>
           )}
 
-          <ol className={styles.themeSetupSteps}>
-            {[1, 2, 3, 4].map((step) => (
-              <li key={step}>
-                <span className={styles.themeSetupStepNumber} aria-hidden="true">
-                  {step}
-                </span>
-                <div>
-                  <strong>{tSetup[`step${step}Title`]}</strong>
-                  <span>{tSetup[`step${step}Body`]}</span>
-                </div>
-              </li>
-            ))}
-          </ol>
+          {!themeSetup.blockAdded && (
+            <ol className={styles.themeSetupSteps}>
+              {[1, 2, 3, 4].map((step) => (
+                <li key={step}>
+                  <span className={styles.themeSetupStepNumber} aria-hidden="true">
+                    {step}
+                  </span>
+                  <div>
+                    <strong>{tSetup[`step${step}Title`]}</strong>
+                    <span>{tSetup[`step${step}Body`]}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
 
           <details className={styles.themeSetupManual}>
             <summary>{tSetup.manualHeading}</summary>
@@ -809,6 +890,8 @@ export default function Index() {
                   label={t.postsToShowLabel}
                   name="postsToShow"
                   value={feed.postsToShow}
+                  disabled={!advancedAllowed || undefined}
+                  details={advancedAllowed ? undefined : t.advancedPlanDetail}
                 >
                   <s-option value="own_posts">{t.ownPostsOption}</s-option>
                   <s-option value="reels">{t.reelsOption}</s-option>
@@ -897,6 +980,8 @@ export default function Index() {
                   label={t.postSizeLabel}
                   name="postSize"
                   value={feed.postSize}
+                  disabled={!advancedAllowed || undefined}
+                  details={advancedAllowed ? undefined : t.advancedPlanDetail}
                 >
                   <s-option value="small">{t.sizeSmall}</s-option>
                   <s-option value="medium">{t.sizeMedium}</s-option>
@@ -925,7 +1010,13 @@ export default function Index() {
                   <s-option value="1:3">1:3</s-option>
                   <s-option value="1:4">1:4</s-option>
                 </s-select>
-                <s-select label={t.imageFitLabel} name="postFit" value={feed.postFit}>
+                <s-select
+                  label={t.imageFitLabel}
+                  name="postFit"
+                  value={feed.postFit}
+                  disabled={!advancedAllowed || undefined}
+                  details={advancedAllowed ? undefined : t.advancedPlanDetail}
+                >
                   <s-option value="cover">{t.fitCover}</s-option>
                   <s-option value="contain">{t.fitContain}</s-option>
                 </s-select>
@@ -934,6 +1025,8 @@ export default function Index() {
                   name="postShape"
                   value={postShape}
                   onChange={(event) => setPostShape(event.currentTarget.value)}
+                  disabled={!advancedAllowed || undefined}
+                  details={advancedAllowed ? undefined : t.advancedPlanDetail}
                 >
                   <s-option value="rectangle">{t.shapeRectangle}</s-option>
                   <s-option value="circle">{t.shapeCircle}</s-option>

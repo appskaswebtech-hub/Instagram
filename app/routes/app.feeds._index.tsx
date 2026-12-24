@@ -1,31 +1,42 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { useLoaderData } from "react-router";
 import { authenticate } from "../shopify.server";
 import {
   deleteFeed,
   duplicateFeed,
   getPreviewImages,
+  getStorefrontFeed,
   listFeeds,
   setDefaultFeed,
   updateFeedMeta,
 } from "../feed.server";
 import { getDictionary, resolveLocale } from "../i18n/resolve.server";
 import FeedsTable from "../components/FeedsTable";
+import CreateFeedButton from "../components/CreateFeedButton";
+import { getInstagramAccount } from "../instagram.server";
 import PageFooter from "../components/PageFooter";
 import { getCachedPlanHandle } from "../plan-limits.server";
+import { canUseLayout } from "../plans";
 import styles from "../styles/feeds.module.css";
 import feedsStyles from "../styles/feeds.module.css?inline";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
   const locale = await resolveLocale(session.shop, request);
-  const [feeds, images, plan] = await Promise.all([
+  const [feeds, images, plan, account] = await Promise.all([
     listFeeds(session.shop),
     getPreviewImages(session.shop),
     getCachedPlanHandle(session.shop),
+    getInstagramAccount(session.shop),
   ]);
+  // Which feed blocks without a Feed ID actually show (not the default after a downgrade).
+  const liveFeed = await getStorefrontFeed(session.shop, null, (layout) => canUseLayout(layout, plan));
 
   return {
+    liveFeedId: liveFeed?.id ?? null,
+    // A feed needs Instagram connected first (see CreateFeedButton).
+    connected: Boolean(account),
+    connectUrl: `/instagram/connect?shop=${encodeURIComponent(session.shop)}`,
     feeds: feeds.map(({ id, name, layout, status, isDefault }) => ({
       id,
       name,
@@ -73,7 +84,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function FeedsPage() {
-  const { feeds, images, t, tl, tc, tp, plan } = useLoaderData<typeof loader>();
+  const { feeds, images, t, tl, tc, tp, plan, liveFeedId, connected, connectUrl } = useLoaderData<typeof loader>();
 
   return (
     <s-page heading={t.pageTitle} inlineSize="large">
@@ -84,22 +95,29 @@ export default function FeedsPage() {
             <h1>{t.pageTitle}</h1>
             <p>{t.subtitle}</p>
           </div>
-          <Link to="/app/feeds/new" className={styles.primaryButton}>
-            <span aria-hidden="true">+</span>
-            {t.createFeedButton}
-          </Link>
+          <CreateFeedButton connected={connected} label={t.createFeedButton} disabledHint={tl.connectFirstHeading} />
         </div>
 
         <div className={styles.card}>
           {feeds.length > 0 ? (
-            <FeedsTable feeds={feeds} t={t} tl={tl} images={images} plan={plan} tp={tp} />
+            <FeedsTable feeds={feeds} t={t} tl={tl} images={images} plan={plan} tp={tp} liveFeedId={liveFeedId} />
           ) : (
             <div className={styles.emptyState}>
-              <h2>{t.emptyHeading}</h2>
-              <p>{t.emptyBody}</p>
-              <Link to="/app/feeds/new" className={styles.primaryButton}>
-                {t.createFeedButton}
-              </Link>
+              {connected ? (
+                <>
+                  <h2>{t.emptyHeading}</h2>
+                  <p>{t.emptyBody}</p>
+                  <CreateFeedButton connected label={t.createFeedButton} disabledHint={tl.connectFirstHeading} plus={false} />
+                </>
+              ) : (
+                <>
+                  <h2>{tl.connectFirstHeading}</h2>
+                  <p>{tl.connectFirstBody}</p>
+                  <s-button href={connectUrl} target="_top" variant="primary" icon="connect">
+                    {tl.connectFirstButton}
+                  </s-button>
+                </>
+              )}
             </div>
           )}
 

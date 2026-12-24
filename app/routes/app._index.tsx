@@ -5,12 +5,15 @@ import { useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import {
   disconnectInstagramAccount,
+  isInstagramAuthError,
+  markInstagramConnectionInvalid,
   refreshInstagramProfile,
+  syncInstagramPosts,
 } from "../instagram.server";
 import prisma from "../db.server";
 import { resolveMediaUrl } from "../uploads.server";
 import { getThemeStatus } from "../theme-status.server";
-import { getPreviewImages, listFeeds } from "../feed.server";
+import { getPreviewImages, getStorefrontFeed, listFeeds } from "../feed.server";
 import { getDictionary, resolveLocale } from "../i18n/resolve.server";
 import { interpolate } from "../i18n/format";
 import FeedsTable from "../components/FeedsTable";
@@ -19,9 +22,10 @@ import GrowFeatures from "../components/GrowFeatures";
 import FeedbackModal from "../components/FeedbackModal";
 import RecommendedApps from "../components/RecommendedApps";
 import GoLiveSteps from "../components/GoLiveSteps";
+import CreateFeedButton from "../components/CreateFeedButton";
 import { hasGivenFeedback, saveFeedback } from "../feedback.server";
 import { getCachedPlanHandle } from "../plan-limits.server";
-import { canUseProFeatures } from "../plans";
+import { canUseLayout, canUseProFeatures } from "../plans";
 import styles from "../styles/feeds.module.css";
 import feedsStyles from "../styles/feeds.module.css?inline";
 
@@ -56,7 +60,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     prisma.customMedia.count({ where: { shop: session.shop } }).catch(() => 0),
     prisma.productTag.count({ where: { shop: session.shop } }).catch(() => 0),
     // Is the block / embed really in the live theme? null if unknown.
-    getThemeStatus(admin.graphql),
+    getThemeStatus(admin.graphql, session.shop),
   ]);
 
   // eslint-disable-next-line no-undef
@@ -74,6 +78,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     activateAppId: `${apiKey}/${THEME_APP_EMBED_HANDLE}`,
   });
 
+  // Which feed blocks without a Feed ID actually show (not the default after a downgrade).
+  const liveFeed = await getStorefrontFeed(session.shop, null, (layout) => canUseLayout(layout, plan));
   return {
     shop: session.shop,
     shopName,
@@ -90,6 +96,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           needsReconnect: account.tokenExpiresAt < new Date(),
         }
       : { connected: false as const },
+    liveFeedId: liveFeed?.id ?? null,
     feeds: feeds.map(({ id, name, layout, status, isDefault }) => ({
       id,
       name,
@@ -124,6 +131,11 @@ function pickDisconnectStrings(dict: Record<string, string>) {
     disconnectConfirmYes: dict.disconnectConfirmYes,
     disconnectConfirmCancel: dict.disconnectConfirmCancel,
     toastDisconnected: dict.toastDisconnected,
+    syncButton: dict.syncButton,
+    syncTip: dict.syncTip,
+    toastSynced: dict.toastSynced,
+    syncFailedToast: dict.syncFailedToast,
+    syncReconnectToast: dict.syncReconnectToast,
   };
 }
 
@@ -135,6 +147,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     // and product tags on custom media are kept.
     await disconnectInstagramAccount(session.shop);
     return { disconnected: true as const };
+  }
+  if (formData.get("intent") === "syncInstagram") {
+    try {
+      return { disconnected: false as const, synced: await syncInstagramPosts(session.shop) };
+    } catch (error) {
+      if (isInstagramAuthError(error)) {
+        await markInstagramConnectionInvalid(session.shop);
+        return { disconnected: false as const, syncError: "reconnect" as const };
+      }
+      console.error("Instagram sync failed:", error);
+      return { disconnected: false as const, syncError: "failed" as const };
+    }
   }
   if (formData.get("intent") === "feedback") {
     const rating = Number(formData.get("rating"));
@@ -186,6 +210,7 @@ export default function Dashboard() {
     tc,
     tp,
     plan,
+    liveFeedId,
     tfb,
     tm,
     tr,
@@ -193,6 +218,17 @@ export default function Dashboard() {
   const shopify = useAppBridge();
   const navigate = useNavigate();
   const disconnectFetcher = useFetcher<typeof action>();
+  const syncFetcher = useFetcher<typeof action>();
+  const syncing = syncFetcher.state !== "idle";
+  useEffect(() => {
+    const data = syncFetcher.data;
+    if (syncFetcher.state !== "idle" || !data) return;
+    if ("synced" in data && typeof data.synced === "number") {
+      shopify.toast.show(interpolate(tm.toastSynced, { count: data.synced }));
+    } else if ("syncError" in data) {
+      shopify.toast.show(data.syncError === "reconnect" ? tm.syncReconnectToast : tm.syncFailedToast, { isError: true });
+    }
+  }, [syncFetcher.state, syncFetcher.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const disconnecting = disconnectFetcher.state !== "idle";
 
@@ -282,10 +318,6 @@ export default function Dashboard() {
               </svg>
               {tr.moreApps}
             </button>
-            <Link to="/app/feeds/new" className={styles.primaryButton}>
-              <span aria-hidden="true">+</span>
-              {t.createFeedButton}
-            </Link>
           </div>
         </div>
 
@@ -300,6 +332,7 @@ export default function Dashboard() {
             canMarkDone={!themeKnown}
             connectUrl={connectUrl}
             addBlockUrl={addBlockUrl}
+            themeEditorUrl={themeEditorUrl}
             onThemeDone={markThemeStepDone}
           />
         )}
@@ -348,6 +381,9 @@ export default function Dashboard() {
                     </span>
                   </div>
                 </div>
+                {!instagram.needsReconnect && (
+                  <p className={styles.syncTip}>{tm.syncTip}</p>
+                )}
                 {!confirmDisconnect ? (
                   <div className={styles.setupActions}>
                     {instagram.needsReconnect ? (
@@ -355,9 +391,19 @@ export default function Dashboard() {
                         {t.reconnectButton}
                       </s-button>
                     ) : (
-                      <s-button href="/app/main-feed" icon="image">
-                        {t.managePostsButton}
-                      </s-button>
+                      <>
+                        <s-button
+                          icon="refresh"
+                          onClick={() => syncFetcher.submit({ intent: "syncInstagram" }, { method: "POST" })}
+                          disabled={syncing || undefined}
+                          loading={syncing || undefined}
+                        >
+                          {tm.syncButton}
+                        </s-button>
+                        <s-button href="/app/main-feed" icon="image">
+                          {t.managePostsButton}
+                        </s-button>
+                      </>
                     )}
                     <s-button tone="critical" onClick={() => setConfirmDisconnect(true)}>
                       {tm.disconnectLink}
@@ -448,9 +494,12 @@ export default function Dashboard() {
                   {t.viewAllFeeds}
                 </Link>
               )}
-              <Link to="/app/feeds/new" className={styles.secondaryButton}>
-                + {t.createFeedButton}
-              </Link>
+              <CreateFeedButton
+                connected={instagram.connected}
+                label={t.createFeedButton}
+                disabledHint={tl.connectFirstHeading}
+                variant="secondary"
+              />
             </div>
           </div>
           {feeds.length > 0 ? (
@@ -462,14 +511,18 @@ export default function Dashboard() {
               limit={DASHBOARD_FEED_LIMIT}
               plan={plan}
               tp={tp}
+              liveFeedId={liveFeedId}
             />
           ) : (
             <div className={styles.emptyState}>
               <h2>{tf.emptyHeading}</h2>
               <p>{tf.emptyBody}</p>
-              <Link to="/app/feeds/new" className={styles.primaryButton}>
-                {tf.createFeedButton}
-              </Link>
+              <CreateFeedButton
+                connected={instagram.connected}
+                label={tf.createFeedButton}
+                disabledHint={tl.connectFirstHeading}
+                plus={false}
+              />
             </div>
           )}
         </section>

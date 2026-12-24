@@ -54,6 +54,7 @@ export default function FeedsTable({
   limit,
   plan,
   tp,
+  liveFeedId,
 }: {
   feeds: FeedRow[];
   t: Record<string, string>;
@@ -63,6 +64,11 @@ export default function FeedsTable({
   /** Shop's plan: layouts above it get a lock badge. */
   plan?: string;
   tp?: Record<string, string>;
+  /**
+   * Feed that blocks without a Feed ID show when it isn't the default (the
+   * default's layout isn't in the plan, see getStorefrontFeed).
+   */
+  liveFeedId?: string | null;
 }) {
   const fetcher = useFetcher<FeedActionResult>();
   const shopify = useAppBridge();
@@ -88,8 +94,13 @@ export default function FeedsTable({
   };
 
   const rows = typeof limit === "number" ? feeds.slice(0, limit) : feeds;
+  const liveFeed = feeds.find((feed) => feed.id === liveFeedId && !feed.isDefault) ?? null;
 
   return (
+    <>
+    {liveFeed && (
+      <p className={styles.liveFeedNote}>{interpolate(t.liveOnStoreHint, { name: liveFeed.name })}</p>
+    )}
     <table className={styles.table}>
       <thead>
         <tr>
@@ -145,6 +156,15 @@ export default function FeedsTable({
                     {feed.isDefault && (
                       <span className={`${styles.badge} ${styles.badgeBrand}`} style={{ marginLeft: 8 }}>
                         {t.defaultBadge}
+                      </span>
+                    )}
+                    {liveFeed?.id === feed.id && (
+                      <span
+                        className={`${styles.badge} ${styles.badgeLive}`}
+                        style={{ marginLeft: 8 }}
+                        title={interpolate(t.liveOnStoreHint, { name: feed.name })}
+                      >
+                        {t.liveOnStoreBadge}
                       </span>
                     )}
                   </div>
@@ -243,5 +263,6 @@ export default function FeedsTable({
         )}
       </tbody>
     </table>
+    </>
   );
 }

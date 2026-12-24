@@ -9,14 +9,22 @@ import {
   refreshInstagramStories,
 } from "../instagram.server";
 import { getVisibleCustomMedia } from "../custom-media.server";
-import { getFeedByIdOrDefault, mobileFeedSettings, withSharedHeading } from "../feed.server";
+import { getStorefrontFeed, mobileFeedSettings, withSharedHeading } from "../feed.server";
 import { resolveMediaUrl } from "../uploads.server";
 import { getCachedPlanHandle, getPostLimitForPlan } from "../plan-limits.server";
 import { canUseProductTagging } from "../product-tags.server";
 import { storefrontCustomMedia, storefrontInstagramPost, withProductTags } from "../storefront-posts.server";
 import { normalizeLocale } from "../i18n/locales";
 import { getPopupSettings } from "../popup-settings.server";
-import { ALL_LAYOUTS, allowedLayouts, canUseProFeatures, layoutForPlan } from "../plans";
+import {
+  ADVANCED_DEFAULTS,
+  ALL_LAYOUTS,
+  allowedLayouts,
+  canUseAdvancedSettings,
+  canUseLayout,
+  canUseProFeatures,
+  layoutForPlan,
+} from "../plans";
 
 const DEFAULT_FEED = {
   postsToShow: "own_posts",
@@ -35,7 +43,7 @@ const DEFAULT_FEED = {
   colsMobile: 2,
 };
 
-type StoredFeed = NonNullable<Awaited<ReturnType<typeof getFeedByIdOrDefault>>>;
+type StoredFeed = NonNullable<Awaited<ReturnType<typeof getStorefrontFeed>>>;
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.public.appProxy(request);
@@ -46,13 +54,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   // Theme blocks pass ?feed=<id> (their "Feed ID" setting). Blocks without
   // one, including every block added before multi-feed support, get the
-  // shop's default feed.
+  // shop's default feed - or, when the default's layout isn't in the plan,
+  // a feed whose layout is (see getStorefrontFeed).
   const requestedFeedId = new URL(request.url).searchParams.get("feed");
-  const [customMedia, firstPosts, storedFeed, planHandle, account, popup] = await Promise.all([
+  const planHandle = await getCachedPlanHandle(session.shop);
+  const [customMedia, firstPosts, storedFeed, account, popup] = await Promise.all([
     getVisibleCustomMedia(session.shop),
     getInstagramPosts(session.shop),
-    getFeedByIdOrDefault(session.shop, requestedFeedId),
-    getCachedPlanHandle(session.shop),
+    getStorefrontFeed(session.shop, requestedFeedId, (layout) => canUseLayout(layout, planHandle)),
     getInstagramAccount(session.shop),
     getPopupSettings(session.shop),
   ]);
@@ -69,7 +78,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // Keep follower/post counts fresh in the background (at most every few hours).
   if (account) void refreshInstagramProfile(session.shop).catch(() => {});
   // Stories bar: keep the 24-hour stories fresh in the background.
-  const wantsStories = feed?.layout === "stories" || feed?.mobileSettings?.includes('"layout":"stories"');
+  // (Only when the plan includes the Stories layout.)
+  const wantsStories =
+    canUseLayout("stories", planHandle) &&
+    (feed?.layout === "stories" || Boolean(feed?.mobileSettings?.includes('"layout":"stories"')));
   if (account && wantsStories) void refreshInstagramStories(session.shop).catch(() => {});
   const stories = wantsStories ? await getInstagramStories(session.shop) : [];
 
@@ -125,6 +137,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     overlayLogo: f.overlayLogo,
     overlayContent: f.overlayContent,
     customCss: f.customCss,
+    // Advanced settings are Basic+: on Free the saved values are ignored.
+    ...(canUseAdvancedSettings(planHandle) ? {} : ADVANCED_DEFAULTS),
   });
 
   const posts = [
