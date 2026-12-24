@@ -5,7 +5,7 @@ import type {
   LoaderFunctionArgs,
 } from "react-router";
 import { useFetcher, useLoaderData, useNavigate } from "react-router";
-import { useAppBridge } from "@shopify/app-bridge-react";
+import { SaveBar, useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
@@ -465,6 +465,30 @@ export default function Index() {
   const [postShape, setPostShape] = useState(feed.postShape);
   const [cornerRadius, setCornerRadius] = useState(String(feed.cornerRadius));
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
+  // Shopify's "Unsaved changes" bar (Discard / Save) replaces the Save feed
+  // button: it opens on the first edit in the feed settings form.
+  const formRef = useRef<HTMLFormElement>(null);
+  const [formDirty, setFormDirty] = useState(false);
+  // Bumped by Discard to remount the form with the saved values.
+  const [formVersion, setFormVersion] = useState(0);
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const markDirty = () => setFormDirty(true);
+    // Capture phase: Polaris fields' change events may not bubble.
+    form.addEventListener("input", markDirty, true);
+    form.addEventListener("change", markDirty, true);
+    return () => {
+      form.removeEventListener("input", markDirty, true);
+      form.removeEventListener("change", markDirty, true);
+    };
+  }, [formVersion]);
+  const discardFormChanges = () => {
+    setPostShape(feed.postShape);
+    setCornerRadius(String(feed.cornerRadius));
+    setFormVersion((version) => version + 1);
+    setFormDirty(false);
+  };
   const [postFilter, setPostFilter] = useState<"all" | "shown" | "hidden">(
     "all",
   );
@@ -592,6 +616,7 @@ export default function Index() {
       shopify.toast.show(fetcher.data.error, { isError: true });
     }
     if (fetcher.data?.type === "saveFeed") {
+      setFormDirty(false);
       shopify.toast.show(t.toastFeedSaved);
     }
     if (fetcher.data?.type === "disconnect") {
@@ -660,6 +685,18 @@ export default function Index() {
   return (
     <s-page heading={t.pageTitle} inlineSize="large">
       <style>{feedStyles}</style>
+      <SaveBar id="main-feed-save-bar" open={formDirty}>
+        <button
+          {...{ variant: "primary", loading: isSaving ? "" : undefined }}
+          disabled={isSubmitting}
+          onClick={() => formRef.current?.requestSubmit()}
+        >
+          {t.saveBarSave}
+        </button>
+        <button disabled={isSubmitting} onClick={discardFormChanges}>
+          {t.discardButton}
+        </button>
+      </SaveBar>
       <LayoutPreviewModal
         layoutName={previewLayout ? interpolate(t.layoutPreviewTitle, { layout: tLayouts[previewLayout] ?? previewLayout }) : null}
         desktop={previewSettingsFor(previewLayout, false)}
@@ -712,30 +749,6 @@ export default function Index() {
             </h1>
             <p>{t.heroSubtitle}</p>
           </div>
-          <button
-            className={styles.saveButton}
-            type="submit"
-            form="feed-form"
-            disabled={isSubmitting}
-            aria-busy={isSaving}
-          >
-            {isSaving ? (
-              <s-spinner size="base" />
-            ) : (
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 20 20"
-                width="16"
-                height="16"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-              >
-                <path d="m4 10 4 4 8-8" />
-              </svg>
-            )}
-            {isSaving ? t.saveButtonSaving : t.saveButton}
-          </button>
         </div>
 
         <section
@@ -982,6 +995,8 @@ export default function Index() {
 
         <div className={styles.editor}>
           <form
+            key={formVersion}
+            ref={formRef}
             id="feed-form"
             className={styles.settings}
             onSubmit={(event) => {
