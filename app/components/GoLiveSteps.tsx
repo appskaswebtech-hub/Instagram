@@ -24,6 +24,8 @@ const TODO_ICON = (
 export default function GoLiveSteps({
   t,
   connected,
+  needsReconnect,
+  username,
   themeDone,
   connectUrl,
   addBlockUrl,
@@ -32,13 +34,25 @@ export default function GoLiveSteps({
   /** The "dashboard" dictionary. */
   t: Record<string, string>;
   connected: boolean;
+  /** Connected, but the Instagram token has expired. */
+  needsReconnect: boolean;
+  username: string | null;
   themeDone: boolean;
   connectUrl: string;
   addBlockUrl: string;
   onThemeDone: () => void;
 }) {
   const steps: { id: StepId; done: boolean; title: string; body: string }[] = [
-    { id: "connect", done: connected, title: t.liveConnectTitle, body: t.liveConnectBody },
+    {
+      id: "connect",
+      done: connected && !needsReconnect,
+      title: t.liveConnectTitle,
+      body: needsReconnect
+        ? t.liveReconnectBody
+        : connected
+          ? interpolate(t.liveConnectedAs, { username: username ?? "" })
+          : t.liveConnectBody,
+    },
     { id: "theme", done: themeDone, title: t.liveThemeTitle, body: t.liveThemeBody },
   ];
   const doneCount = steps.filter((step) => step.done).length;
@@ -76,11 +90,16 @@ export default function GoLiveSteps({
                   <div id={`go-live-${step.id}`} className={styles.liveStepBody}>
                     <p>{step.body}</p>
                     <div className={styles.liveActions}>
-                      {step.id === "connect" && (
-                        <s-button href={connectUrl} target="_top" variant="primary" icon="connect">
-                          {connected ? t.reconnectButton : t.liveConnectButton}
-                        </s-button>
-                      )}
+                      {step.id === "connect" &&
+                        (connected && !needsReconnect ? (
+                          <s-button href="/app/main-feed" icon="image">
+                            {t.managePostsButton}
+                          </s-button>
+                        ) : (
+                          <s-button href={connectUrl} target="_top" variant="primary" icon="connect">
+                            {needsReconnect ? t.reconnectButton : t.liveConnectButton}
+                          </s-button>
+                        ))}
                       {step.id === "theme" && (
                         <>
                           <s-button href={addBlockUrl} target="_top" variant="primary" icon="theme-edit" onClick={onThemeDone}>
