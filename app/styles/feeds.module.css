@@ -192,82 +192,104 @@
   color: var(--purple);
 }
 
-/* ---------- Setup guide ---------- */
-.progress {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
+/* ---------- Get InstaGallery live in 2 steps (Home) ---------- */
+.liveSection {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 14px;
+}
+.liveHeading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.liveSubheading {
+  margin: 4px 0 12px !important;
   color: var(--muted);
+}
+.liveCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fff;
+}
+.liveProgress {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f1f1f1;
+  color: #4a4a4a;
   font-size: 12px;
+  font-weight: 500;
 }
-.progressBar {
-  width: 120px;
-  height: 6px;
-  border-radius: 6px;
-  background: #efe7f5;
-  overflow: hidden;
-}
-.progressBar > span {
-  display: block;
-  height: 100%;
-  background: var(--brand-gradient);
-  border-radius: 6px;
-  transition: width 0.3s ease;
-}
-.steps {
+.liveSteps {
+  align-self: stretch;
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.step {
-  display: flex;
-  gap: 12px;
-  padding: 12px;
+  border: 1px solid #e3e3e3;
   border-radius: 12px;
+  overflow: hidden;
 }
-.stepActive {
-  background: var(--soft);
+.liveStep + .liveStep {
+  border-top: 1px solid #ebebeb;
 }
-.stepCheck {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 1.5px dashed #b9a6c9;
+.liveStepOpen {
+  background: #f7f7f7;
+}
+.liveStepHeader {
   display: flex;
   align-items: center;
-  justify-content: center;
-  margin-top: 1px;
-}
-.stepDone .stepCheck {
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
   border: none;
-  background: var(--brand-gradient);
-  color: #fff;
-}
-.stepBody {
-  flex: 1;
-  min-width: 0;
-}
-.stepBody strong {
+  background: none;
+  color: #303030;
+  font: inherit;
   font-weight: 600;
+  text-align: left;
+  cursor: pointer;
 }
-.stepDone .stepBody strong {
-  color: var(--muted);
-  text-decoration: line-through;
-  text-decoration-color: #c9b8d6;
+.liveStepHeader:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: -2px;
 }
-.stepBody p {
-  margin-top: 2px !important;
-  color: var(--muted);
-}
-.stepActions {
+.liveIconTodo,
+.liveIconDone {
   display: flex;
-  gap: 8px;
-  margin-top: 10px;
+  flex: none;
+}
+.liveIconTodo {
+  color: #8a8a8a;
+}
+.liveIconDone {
+  color: #303030;
+}
+.liveTitleDone {
+  font-weight: 500;
+}
+.liveStepBody {
+  padding: 0 16px 16px 46px;
+}
+.liveStepBody p {
+  margin: 0 !important;
+  color: #4a4a4a;
+}
+.liveActions {
+  display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+@media (max-width: 480px) {
+  .liveStepBody {
+    padding-left: 16px;
+  }
 }
 
 /* ---------- Feeds table ---------- */
@@ -668,14 +690,6 @@
   .cardHeader {
     flex-wrap: wrap;
   }
-  .progress {
-    flex: 1 1 100%;
-    white-space: nowrap;
-  }
-  .progressBar {
-    flex: 1;
-    width: auto;
-  }
 }
 
 /* ---------- Grow sales (dashboard feature cards) ---------- */
@@ -1009,4 +1023,43 @@
 }
 .headerActions .secondaryButton {
   height: 36px;
+}
+
+/* ---------- New feed page before Instagram is connected ---------- */
+.connectFirst {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 520px;
+  margin: 24px auto 8px;
+  padding: 32px 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fff;
+  text-align: center;
+}
+.connectFirstLogo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+}
+.connectFirst h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.connectFirst p {
+  margin: 0 !important;
+  color: var(--muted);
+}
+.connectFirstActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
 }

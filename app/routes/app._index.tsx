@@ -15,6 +15,7 @@ import PageFooter from "../components/PageFooter";
 import GrowFeatures from "../components/GrowFeatures";
 import FeedbackModal from "../components/FeedbackModal";
 import RecommendedApps from "../components/RecommendedApps";
+import GoLiveSteps from "../components/GoLiveSteps";
 import { hasGivenFeedback, saveFeedback } from "../feedback.server";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import { canUseProFeatures } from "../plans";
@@ -151,12 +152,6 @@ function relativeTime(iso: string, locale: string) {
   return rtf.format(0, "minute");
 }
 
-const CHECK = (
-  <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-    <path d="m5 10.5 3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
 export default function Dashboard() {
   const {
     shop,
@@ -195,6 +190,8 @@ export default function Dashboard() {
   // time, localStorage), so they're resolved after hydration.
   const [greeting, setGreeting] = useState<string | null>(null);
   const [themeStepDone, setThemeStepDone] = useState(false);
+  // Becomes true once localStorage has been read (avoids a flash of the steps).
+  const [themeStepChecked, setThemeStepChecked] = useState(false);
   const themeStepKey = `instagallery:theme-block-added:${shop}`;
 
   useEffect(() => {
@@ -207,6 +204,7 @@ export default function Dashboard() {
     } catch {
       /* storage unavailable */
     }
+    setThemeStepChecked(true);
   }, [t, themeStepKey]);
 
   // "More apps" (header button and the app menu link /app?section=more-apps)
@@ -235,14 +233,8 @@ export default function Dashboard() {
   };
 
   const connectUrl = `/instagram/connect?shop=${encodeURIComponent(shop)}`;
-  const steps = [
-    // Order: connect, add the block to the theme, then create a feed.
-    { id: "connect", done: instagram.connected, title: t.step1Title, body: t.step1Body },
-    { id: "theme", done: themeStepDone, title: t.step3Title, body: t.step3Body },
-    { id: "feed", done: feeds.length > 0, title: t.step2Title, body: t.step2Body },
-  ];
-  const doneCount = steps.filter((step) => step.done).length;
-  const activeIndex = steps.findIndex((step) => !step.done);
+  // "Get InstaGallery live in 2 steps" shows until both steps are done.
+  const goLiveDone = instagram.connected && themeStepDone;
 
   return (
     <s-page heading="InstaGallery" inlineSize="large">
@@ -274,175 +266,135 @@ export default function Dashboard() {
           </div>
         </div>
 
+        {/* ---------- Get live in 2 steps (until done) ---------- */}
+        {themeStepChecked && !goLiveDone && (
+          <GoLiveSteps
+            t={t}
+            connected={instagram.connected}
+            themeDone={themeStepDone}
+            connectUrl={connectUrl}
+            addBlockUrl={addBlockUrl}
+            onThemeDone={markThemeStepDone}
+          />
+        )}
+
         {/* ---------- Account setup ---------- */}
-        <section className={styles.card} aria-labelledby="setup-heading">
-          <div className={styles.cardHeader}>
-            <div className={styles.cardTitle}>
-              <img className={styles.cardIcon} src="/app-logo.png" alt="" width={34} height={34} />
-              <h2 id="setup-heading">{t.setupAccountHeading}</h2>
-            </div>
-          </div>
-
-          <div className={styles.setupRow}>
-            <div>
-              <strong>
-                {t.instagramLabel}
-                {instagram.connected && (
-                  <span
-                    className={`${styles.statusPill} ${
-                      instagram.needsReconnect ? styles.pillWarning : styles.pillSuccess
-                    }`}
-                  >
-                    {instagram.needsReconnect ? t.reconnectButton : `@${instagram.username}`}
-                  </span>
-                )}
-              </strong>
-              <span>
-                {!instagram.connected
-                  ? t.notConnected
-                  : instagram.needsReconnect
-                    ? t.reconnectNeeded
-                    : interpolate(t.syncedAgo, {
-                        time: relativeTime(instagram.lastSyncedAt, locale),
-                      })}
-              </span>
-            </div>
-            <div className={styles.setupActions}>
-              {instagram.connected && !instagram.needsReconnect ? (
-                <s-button href="/app/main-feed" icon="image">
-                  {t.managePostsButton}
-                </s-button>
-              ) : (
-                <s-button href={connectUrl} target="_top" variant="primary" icon="connect">
-                  {instagram.connected ? t.reconnectButton : t.connectButton}
-                </s-button>
-              )}
-              {instagram.connected && !confirmDisconnect && (
-                <s-button tone="critical" onClick={() => setConfirmDisconnect(true)}>
-                  {tm.disconnectLink}
-                </s-button>
-              )}
-            </div>
-            {instagram.connected && confirmDisconnect && (
-              <div className={styles.disconnectConfirm} role="alertdialog" aria-labelledby="disconnect-heading">
-                <div>
-                  <strong id="disconnect-heading">{tm.disconnectConfirmHeading}</strong>
-                  <span>{tm.disconnectConfirmBody}</span>
-                </div>
-                <div className={styles.setupActions}>
-                  <s-button
-                    onClick={() => setConfirmDisconnect(false)}
-                    disabled={disconnecting || undefined}
-                  >
-                    {tm.disconnectConfirmCancel}
-                  </s-button>
-                  <s-button
-                    variant="primary"
-                    tone="critical"
-                    loading={disconnecting || undefined}
-                    onClick={() =>
-                      disconnectFetcher.submit(
-                        { intent: "disconnectInstagram" },
-                        { method: "POST" },
-                      )
-                    }
-                  >
-                    {tm.disconnectConfirmYes}
-                  </s-button>
-                </div>
+        {/* Shown once the 2 steps are done: managing the connection (reconnect,
+            disconnect, manage posts), the theme block and the app embed. While
+            the steps show, it would only repeat Connect and Add to theme. */}
+        {themeStepChecked && goLiveDone && (
+          <section className={styles.card} aria-labelledby="setup-heading">
+            <div className={styles.cardHeader}>
+              <div className={styles.cardTitle}>
+                <img className={styles.cardIcon} src="/app-logo.png" alt="" width={34} height={34} />
+                <h2 id="setup-heading">{t.setupAccountHeading}</h2>
               </div>
-            )}
-          </div>
+            </div>
 
-          <div className={styles.setupRow}>
-            <div>
-              <strong>{t.themeLabel}</strong>
-              <span>{t.themeBody}</span>
-            </div>
-            <div className={styles.setupActions}>
-              <s-button href={storefrontUrl} target="_blank" icon="view">
-                {t.previewStoreButton}
-              </s-button>
-              <s-button
-                href={addBlockUrl}
-                target="_top"
-                icon="theme-edit"
-                onClick={markThemeStepDone}
-              >
-                {t.addToThemeButton}
-              </s-button>
-            </div>
-          </div>
-
-          <div className={styles.setupRow}>
-            <div>
-              <strong>{t.embedLabel}</strong>
-              <span>{t.embedBody}</span>
-            </div>
-            <div className={styles.setupActions}>
-              <s-button href={enableEmbedUrl} target="_top" icon="toggle-on">
-                {t.enableEmbedButton}
-              </s-button>
-            </div>
-          </div>
-        </section>
-
-        {/* ---------- Setup guide ---------- */}
-        <section className={styles.card} aria-labelledby="guide-heading">
-          <div className={styles.cardHeader}>
-            <h2 id="guide-heading">{t.guideHeading}</h2>
-            <span className={styles.progress}>
-              {interpolate(t.guideProgress, { done: doneCount, total: steps.length })}
-              <span className={styles.progressBar} aria-hidden="true">
-                <span style={{ width: `${(doneCount / steps.length) * 100}%` }} />
-              </span>
-            </span>
-          </div>
-          <ol className={styles.steps}>
-            {steps.map((step, index) => (
-              <li
-                key={step.title}
-                className={`${styles.step} ${step.done ? styles.stepDone : ""} ${
-                  index === activeIndex ? styles.stepActive : ""
-                }`}
-              >
-                <span className={styles.stepCheck}>{step.done ? CHECK : null}</span>
-                <div className={styles.stepBody}>
-                  <strong>{step.title}</strong>
-                  <p>{step.body}</p>
-                  {index === activeIndex && (
-                    <div className={styles.stepActions}>
-                      {step.id === "connect" && (
-                        <s-button href={connectUrl} target="_top" variant="primary" icon="connect">
-                          {t.connectButton}
-                        </s-button>
-                      )}
-                      {step.id === "feed" && (
-                        <Link to="/app/feeds/new" className={styles.primaryButton}>
-                          {t.step2Title}
-                        </Link>
-                      )}
-                      {step.id === "theme" && (
-                        <>
-                          <s-button
-                            href={addBlockUrl}
-                            target="_top"
-                            variant="primary"
-                            icon="theme-edit"
-                            onClick={markThemeStepDone}
-                          >
-                            {t.addToThemeButton}
-                          </s-button>
-                          <s-button onClick={markThemeStepDone}>{t.step3MarkDone}</s-button>
-                        </>
-                      )}
-                    </div>
+            <div className={styles.setupRow}>
+              <div>
+                <strong>
+                  {t.instagramLabel}
+                  {instagram.connected && (
+                    <span
+                      className={`${styles.statusPill} ${
+                        instagram.needsReconnect ? styles.pillWarning : styles.pillSuccess
+                      }`}
+                    >
+                      {instagram.needsReconnect ? t.reconnectButton : `@${instagram.username}`}
+                    </span>
                   )}
+                </strong>
+                <span>
+                  {!instagram.connected
+                    ? t.notConnected
+                    : instagram.needsReconnect
+                      ? t.reconnectNeeded
+                      : interpolate(t.syncedAgo, {
+                          time: relativeTime(instagram.lastSyncedAt, locale),
+                        })}
+                </span>
+              </div>
+              <div className={styles.setupActions}>
+                {instagram.connected && !instagram.needsReconnect ? (
+                  <s-button href="/app/main-feed" icon="image">
+                    {t.managePostsButton}
+                  </s-button>
+                ) : (
+                  <s-button href={connectUrl} target="_top" variant="primary" icon="connect">
+                    {instagram.connected ? t.reconnectButton : t.connectButton}
+                  </s-button>
+                )}
+                {instagram.connected && !confirmDisconnect && (
+                  <s-button tone="critical" onClick={() => setConfirmDisconnect(true)}>
+                    {tm.disconnectLink}
+                  </s-button>
+                )}
+              </div>
+              {instagram.connected && confirmDisconnect && (
+                <div className={styles.disconnectConfirm} role="alertdialog" aria-labelledby="disconnect-heading">
+                  <div>
+                    <strong id="disconnect-heading">{tm.disconnectConfirmHeading}</strong>
+                    <span>{tm.disconnectConfirmBody}</span>
+                  </div>
+                  <div className={styles.setupActions}>
+                    <s-button
+                      onClick={() => setConfirmDisconnect(false)}
+                      disabled={disconnecting || undefined}
+                    >
+                      {tm.disconnectConfirmCancel}
+                    </s-button>
+                    <s-button
+                      variant="primary"
+                      tone="critical"
+                      loading={disconnecting || undefined}
+                      onClick={() =>
+                        disconnectFetcher.submit(
+                          { intent: "disconnectInstagram" },
+                          { method: "POST" },
+                        )
+                      }
+                    >
+                      {tm.disconnectConfirmYes}
+                    </s-button>
+                  </div>
                 </div>
-              </li>
-            ))}
-          </ol>
-        </section>
+              )}
+            </div>
+
+            <div className={styles.setupRow}>
+              <div>
+                <strong>{t.themeLabel}</strong>
+                <span>{t.themeBody}</span>
+              </div>
+              <div className={styles.setupActions}>
+                <s-button href={storefrontUrl} target="_blank" icon="view">
+                  {t.previewStoreButton}
+                </s-button>
+                <s-button
+                  href={addBlockUrl}
+                  target="_top"
+                  icon="theme-edit"
+                  onClick={markThemeStepDone}
+                >
+                  {t.addToThemeButton}
+                </s-button>
+              </div>
+            </div>
+
+            <div className={styles.setupRow}>
+              <div>
+                <strong>{t.embedLabel}</strong>
+                <span>{t.embedBody}</span>
+              </div>
+              <div className={styles.setupActions}>
+                <s-button href={enableEmbedUrl} target="_top" icon="toggle-on">
+                  {t.enableEmbedButton}
+                </s-button>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* ---------- Feeds ---------- */}
         <section className={styles.card} aria-labelledby="feeds-heading">

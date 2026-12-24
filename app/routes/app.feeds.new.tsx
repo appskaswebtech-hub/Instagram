@@ -9,7 +9,7 @@ import {
   listFeeds,
   normalizeLayout,
 } from "../feed.server";
-import { refreshInstagramProfile } from "../instagram.server";
+import { getInstagramAccount, refreshInstagramProfile } from "../instagram.server";
 import { resolveMediaUrl } from "../uploads.server";
 import { getDictionary, resolveLocale } from "../i18n/resolve.server";
 import { interpolate } from "../i18n/format";
@@ -70,6 +70,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     title: t.defaultTitle,
   };
   return {
+    // Feeds show Instagram posts, so a feed needs a connected account first.
+    connected: Boolean(account),
+    connectUrl: `/instagram/connect?shop=${encodeURIComponent(session.shop)}`,
     images,
     profile,
     t,
@@ -85,6 +88,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const t = getDictionary(locale, "layouts");
   const formData = await request.formData();
   const layout = normalizeLayout(formData.get("layout"));
+  // No Instagram account yet: back to this page, which asks to connect first.
+  if (!(await getInstagramAccount(session.shop))) {
+    const url = new URL(request.url);
+    return redirect(`/app/feeds/new${url.search}`);
+  }
   // Not launched yet: stay on the gallery.
   if (isComingSoon(layout)) {
     const url = new URL(request.url);
@@ -117,7 +125,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function NewFeedPage() {
-  const { images, profile, t, tc, tp, plan } = useLoaderData<typeof loader>();
+  const { connected, connectUrl, images, profile, t, tc, tp, plan } = useLoaderData<typeof loader>();
   const submit = useSubmit();
   const navigate = useNavigate();
   const navigation = useNavigation();
@@ -161,6 +169,20 @@ export default function NewFeedPage() {
           </div>
         </div>
 
+        {!connected ? (
+          <section className={styles.connectFirst} aria-labelledby="connect-first-heading">
+            <img src="/app-logo.png" alt="" width={56} height={56} className={styles.connectFirstLogo} />
+            <h2 id="connect-first-heading">{t.connectFirstHeading}</h2>
+            <p>{t.connectFirstBody}</p>
+            <div className={styles.connectFirstActions}>
+              <s-button href={connectUrl} target="_top" variant="primary" icon="connect">
+                {t.connectFirstButton}
+              </s-button>
+              <s-button href="/app/feeds">{t.connectFirstBack}</s-button>
+            </div>
+          </section>
+        ) : (
+        <>
         <div className={styles.tabs} role="tablist">
           {(
             [
@@ -225,6 +247,8 @@ export default function NewFeedPage() {
             );
           })}
         </div>
+        </>
+        )}
         <PageFooter text={tc.footerRights} />
       </div>
     </s-page>
