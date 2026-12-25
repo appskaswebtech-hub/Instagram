@@ -804,12 +804,21 @@
   width: var(--instafeed-size, 120px);
   flex: 0 0 auto;
 }
-.instafeed-widget.instafeed-shape-circle img,
-.instafeed-widget.instafeed-shape-circle video {
+/* Circle shape: posts fill their column as round images (like the editor
+   preview); only the List layout keeps its fixed "Post size" thumbnail. */
+.instafeed-widget.instafeed-shape-circle .instafeed-list .instafeed-item img,
+.instafeed-widget.instafeed-shape-circle .instafeed-list .instafeed-item video {
   width: var(--instafeed-size);
   height: var(--instafeed-size);
   aspect-ratio: 1 / 1;
   max-width: var(--instafeed-size);
+}
+/* Keep the hover zoom inside the circle. */
+.instafeed-widget.instafeed-shape-circle .instafeed-item:not(.instafeed-item--captioned) {
+  border-radius: 9999px;
+}
+.instafeed-widget.instafeed-shape-circle .instafeed-list .instafeed-item {
+  border-radius: 0;
 }
 .instafeed-list-caption {
   margin: 0;
