@@ -13,7 +13,7 @@ import {
 import prisma from "../db.server";
 import { resolveMediaUrl } from "../uploads.server";
 import { getThemeStatus } from "../theme-status.server";
-import { getPreviewImages, getStorefrontFeed, listFeeds } from "../feed.server";
+import { getPreviewImages, getStorefrontFeed, listFeeds, phoneLayout } from "../feed.server";
 import { getDictionary, resolveLocale } from "../i18n/resolve.server";
 import { interpolate } from "../i18n/format";
 import FeedsTable from "../components/FeedsTable";
@@ -97,12 +97,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         }
       : { connected: false as const },
     liveFeedId: liveFeed?.id ?? null,
-    feeds: feeds.map(({ id, name, layout, status, isDefault }) => ({
-      id,
-      name,
-      layout,
-      status,
-      isDefault,
+    feeds: feeds.map((feed) => ({
+      id: feed.id,
+      name: feed.name,
+      layout: feed.layout,
+      // Phones can use another layout (feed editor, Mobile tab).
+      mobileLayout: phoneLayout(feed),
+      status: feed.status,
+      isDefault: feed.isDefault,
     })),
     images,
     stats: { media: postCount + customCount, tagged: tagCount },

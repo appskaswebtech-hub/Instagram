@@ -6,7 +6,6 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import {
   getFeedById,
-  listFeeds,
   saveFeedBuilder,
   saveFeedPostOrder,
   setDefaultFeed,
@@ -100,10 +99,6 @@ const RATIOS: { value: string; key: string }[] = [
 ];
 
 type Step = "media" | "setup" | "publish";
-
-// Names the app itself gives feeds (feed.server: ensureDefaultFeed,
-// saveFeed); they follow the layout like "Grid feed".
-const APP_DEFAULT_FEED_NAMES = new Set(["Main feed"]);
 
 // Layouts the Media gallery doesn't offer (they need Instagram data).
 const MEDIA_HIDDEN_LAYOUTS = new Set(["stories"]);
@@ -321,9 +316,6 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     mobileOrder,
     isMediaGallery,
     // "Show in your storefront" (Settings): the preview shows the same posts.
-    // Names of the shop's other feeds (a layout switch renames
-    // "Slider feed" to "Grid feed", "Grid feed 2"... without clashing).
-    otherFeedNames: (await listFeeds(shop)).filter((item) => item.id !== feed.id).map((item) => item.name),
     mediaSource: feed.mediaSource,
     hasCustomMedia: customMedia.some((item) => !item.hidden),
     addBlockUrl: `${editorBase}?${new URLSearchParams({
@@ -704,32 +696,10 @@ export default function FeedBuilder() {
     }
     applyLayout(layout);
   };
-  // Layout name ("Grid") inside the auto name "{layout} feed", with an
-  // optional " 2", " 3"... suffix. Names typed by the merchant don't match.
-  const autoNameMatch = (name: string) => {
-    // "Main feed": the name the app gives the feed it creates on its own
-    // (first feed, after connecting Instagram) - automatic too.
-    if (APP_DEFAULT_FEED_NAMES.has(name)) return true;
-    for (const key of LAYOUTS) {
-      const base = interpolate(tl.newFeedName, { layout: tl[key] ?? key });
-      if (name === base) return true;
-      if (name.startsWith(`${base} `) && /^\d+$/.test(name.slice(base.length + 1))) return true;
-    }
-    return false;
-  };
-  const autoNameFor = (layout: string) => {
-    const base = interpolate(tl.newFeedName, { layout: tl[layout] ?? layout });
-    const taken = new Set(data.otherFeedNames);
-    let name = base;
-    for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
-    return name;
-  };
   const applyLayout = (layout: string) =>
     setSettings((prev) => {
       if (prev.layout === layout) return prev;
       const next = { ...prev, layout };
-      // The feed's name follows the layout while it's the automatic one.
-      if (autoNameMatch(prev.name)) next.name = autoNameFor(layout);
       if (layout === "floating") return next;
       if (isMedia) {
         // Media gallery: no Instagram profile row, the title instead.

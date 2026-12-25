@@ -11,6 +11,8 @@ export interface FeedRow {
   id: string;
   name: string;
   layout: string;
+  /** Phones' layout when it differs from the desktop one. */
+  mobileLayout?: string;
   status: string;
   isDefault: boolean;
 }
@@ -171,14 +173,25 @@ export default function FeedsTable({
                 </div>
               </td>
               <td className={styles.hideOnMobile}>
-                {tl[feed.layout] ?? feed.layout}
-                {plan && tp && !canUseLayout(feed.layout, plan) && (
-                  <PlanBadge
-                    plan={layoutPlan(feed.layout)}
-                    label={layoutPlan(feed.layout) === "pro" ? tp.badgePro : tp.badgeBasic}
-                    style={{ marginLeft: 6 }}
-                  />
-                )}
+                {(feed.mobileLayout && feed.mobileLayout !== feed.layout
+                  ? ([
+                      [t.layoutMobile, feed.mobileLayout],
+                      [t.layoutDesktop, feed.layout],
+                    ] as const)
+                  : ([[null, feed.layout]] as const)
+                ).map(([device, layout]) => (
+                  <div key={device ?? "all"} className={device ? styles.layoutLine : undefined}>
+                    {device && <span className={styles.layoutDevice}>{device}</span>}
+                    {tl[layout] ?? layout}
+                    {plan && tp && !canUseLayout(layout, plan) && (
+                      <PlanBadge
+                        plan={layoutPlan(layout)}
+                        label={layoutPlan(layout) === "pro" ? tp.badgePro : tp.badgeBasic}
+                        style={{ marginLeft: 6 }}
+                      />
+                    )}
+                  </div>
+                ))}
               </td>
               <td>
                 <span

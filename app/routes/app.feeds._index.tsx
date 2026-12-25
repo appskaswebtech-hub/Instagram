@@ -7,6 +7,7 @@ import {
   getPreviewImages,
   getStorefrontFeed,
   listFeeds,
+  phoneLayout,
   setDefaultFeed,
   updateFeedMeta,
 } from "../feed.server";
@@ -37,12 +38,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     // A feed needs Instagram connected first (see CreateFeedButton).
     connected: Boolean(account),
     connectUrl: `/instagram/connect?shop=${encodeURIComponent(session.shop)}`,
-    feeds: feeds.map(({ id, name, layout, status, isDefault }) => ({
-      id,
-      name,
-      layout,
-      status,
-      isDefault,
+    feeds: feeds.map((feed) => ({
+      id: feed.id,
+      name: feed.name,
+      layout: feed.layout,
+      // Phones can use another layout (feed editor, Mobile tab).
+      mobileLayout: phoneLayout(feed),
+      status: feed.status,
+      isDefault: feed.isDefault,
     })),
     images,
     t: getDictionary(locale, "feeds"),

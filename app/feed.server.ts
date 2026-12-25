@@ -430,6 +430,11 @@ export function mobileFeedSettings<F extends { mobileSettings: string | null }>(
   }
 }
 
+/** The layout phones show (their own, else the desktop one). */
+export function phoneLayout<F extends { layout: string; mobileSettings: string | null }>(feed: F): string {
+  return mobileFeedSettings(feed)?.layout ?? feed.layout;
+}
+
 /** Validated values of every look setting the builder edits. */
 function sanitizeBuilderFields(raw: Partial<FeedBuilderInput>) {
   return {
