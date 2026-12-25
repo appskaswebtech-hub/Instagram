@@ -565,13 +565,19 @@ export default function FeedPreview({
       dots: <Dots count={Math.min(pages, 8)} active={Math.min(current, 7)} onSelect={(i) => setPage(i)} />,
     };
   };
-  /** A sliding track: page `current` of `slots` posts per page in view. */
-  const trackStyle = (current: number): CSSProperties => ({
-    display: "flex",
-    gap,
-    transform: `translateX(calc(${-current * 100}% - ${current * gap}px))`,
-    transition: "transform 350ms ease",
-  });
+  /**
+   * A sliding track showing page `current` of `slots` posts. The last page
+   * stops at the last post, so it is always full (no empty space after it).
+   */
+  const trackStyle = (current: number, slots: number, total: number): CSSProperties => {
+    const first = Math.max(0, Math.min(current * slots, total - slots));
+    return {
+      display: "flex",
+      gap,
+      transform: `translateX(calc(${-first} * (100% + ${gap}px) / ${slots}))`,
+      transition: "transform 350ms ease",
+    };
+  };
   const tile = (post: PreviewPost, style?: CSSProperties, natural?: boolean) => {
     if (withCaption && post.caption) {
       // The layout style moves to a wrapper; the caption sits under the image.
@@ -618,7 +624,7 @@ export default function FeedPreview({
           <div>
             <div style={{ position: "relative" }}>
               <div style={{ overflow: "hidden" }}>
-                <div style={trackStyle(nav.current)}>
+                <div style={trackStyle(nav.current, slots, shown.length)}>
                   {shown.map((post) =>
                     tile(post, {
                       flex: "none",
@@ -998,7 +1004,7 @@ export default function FeedPreview({
         body = (
           <div style={{ position: "relative" }}>
             <div style={{ overflow: "hidden" }}>
-              <div style={trackStyle(ssNav.current)}>
+              <div style={trackStyle(ssNav.current, slots, shown.length)}>
                 {shown.map((post) => (
                   <div key={post.key} style={{ flex: "none", minWidth: 0, width: `calc((100% - ${gap * (slots - 1)}px) / ${slots})` }}>
                     {tile(post)}
