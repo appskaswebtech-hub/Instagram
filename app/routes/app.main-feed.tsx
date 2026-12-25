@@ -772,16 +772,12 @@ export default function Index() {
                     </select>
                   </label>
                 )}
-                <button
-                  type="button"
-                  className={styles.editFeedButton}
-                  onClick={() => navigate(`/app/feeds/${feedMeta.id}`)}
-                >
-                  <s-icon type="edit" size="small" />
+                {/* Same look as Sync posts / Open theme editor. */}
+                <s-button icon="edit" onClick={() => navigate(`/app/feeds/${feedMeta.id}`)}>
                   {feedOptions.length > 1
                     ? interpolate(t.editThisFeedButton, { name: feedMeta.name })
                     : t.editFeedButton}
-                </button>
+                </s-button>
               </div>
             )}
           </div>

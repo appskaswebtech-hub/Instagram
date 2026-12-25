@@ -1215,24 +1215,6 @@
 .postsOverview {
   margin-top: 4px;
 }
-.editFeedButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 999px;
-  background: linear-gradient(115deg, #793bb4, #b92c81 65%, #c43c61);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 3px 10px #962fbf2e;
-}
-.editFeedButton:hover {
-  filter: brightness(1.06);
-}
 .overviewGrid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
