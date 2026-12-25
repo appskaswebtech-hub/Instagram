@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { PreviewProfile } from "./LayoutPreview";
 
 // Live preview of a feed for the feed builder. Mirrors the storefront
@@ -299,11 +299,28 @@ function Frame({ device, children }: { device: Device; children: ReactNode }) {
   );
 }
 
-function Arrow({ side }: { side: "left" | "right" }) {
+function Arrow({
+  side,
+  onClick,
+  disabled,
+}: {
+  side: "left" | "right";
+  /** Pages the preview like the storefront's arrows. */
+  onClick?: () => void;
+  disabled?: boolean;
+}) {
+  const Tag = onClick ? "button" : "span";
   return (
-    <span
-      aria-hidden="true"
+    <Tag
+      {...(onClick
+        ? { type: "button" as const, onClick, disabled, "aria-label": side === "left" ? "Previous" : "Next" }
+        : { "aria-hidden": true })}
       style={{
+        border: "none",
+        padding: 0,
+        color: "#303030",
+        cursor: onClick && !disabled ? "pointer" : "default",
+        opacity: disabled ? 0.45 : 1,
         position: "absolute",
         top: "50%",
         [side]: 4,
@@ -321,7 +338,7 @@ function Arrow({ side }: { side: "left" | "right" }) {
       }}
     >
       {side === "left" ? "‹" : "›"}
-    </span>
+    </Tag>
   );
 }
 
@@ -418,17 +435,21 @@ function ProfileHeader({
   );
 }
 
-function Dots({ count, active = 0 }: { count: number; active?: number }) {
+function Dots({ count, active = 0, onSelect }: { count: number; active?: number; onSelect?: (index: number) => void }) {
   return (
     <div style={{ display: "flex", justifyContent: "center", gap: 5, marginTop: 10 }}>
       {Array.from({ length: count }, (_, i) => (
         <span
           key={i}
+          onClick={onSelect ? () => onSelect(i) : undefined}
+          aria-hidden="true"
           style={{
             width: i === active ? 16 : 6,
             height: 6,
             borderRadius: 999,
             background: i === active ? "#303030" : "#d4d4d4",
+            cursor: onSelect ? "pointer" : "default",
+            transition: "width 200ms",
           }}
         />
       ))}
@@ -526,6 +547,31 @@ export default function FeedPreview({
     : pool;
   const shown = needed === null ? ordered.slice(0, 12) : ordered.slice(0, needed);
   const withCaption = Boolean(settings.showCaption) && CAPTION_LAYOUTS.has(settings.layout);
+  // Arrows and dots page through the posts, like the storefront. Back to
+  // the first page when the layout, device or columns change.
+  const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [settings.layout, device, cols, shown.length]);
+  /** Arrows + dots for `pages` pages (the current one clamped). */
+  const pager = (pages: number) => {
+    const current = Math.min(page, Math.max(0, pages - 1));
+    return {
+      current,
+      arrows: (
+        <>
+          <Arrow side="left" disabled={current === 0} onClick={() => setPage(Math.max(0, current - 1))} />
+          <Arrow side="right" disabled={current >= pages - 1} onClick={() => setPage(Math.min(pages - 1, current + 1))} />
+        </>
+      ),
+      dots: <Dots count={Math.min(pages, 8)} active={Math.min(current, 7)} onSelect={(i) => setPage(i)} />,
+    };
+  };
+  /** A sliding track: page `current` of `slots` posts per page in view. */
+  const trackStyle = (current: number): CSSProperties => ({
+    display: "flex",
+    gap,
+    transform: `translateX(calc(${-current * 100}% - ${current * gap}px))`,
+    transition: "transform 350ms ease",
+  });
   const tile = (post: PreviewPost, style?: CSSProperties, natural?: boolean) => {
     if (withCaption && post.caption) {
       // The layout style moves to a wrapper; the caption sits under the image.
@@ -567,25 +613,23 @@ export default function FeedPreview({
         // posts than columns get arrows and page dots.
         const slots = Math.max(1, cols);
         const pages = Math.ceil(shown.length / slots);
+        const nav = pager(pages);
         body = (
           <div>
             <div style={{ position: "relative" }}>
-              <div style={{ display: "flex", gap, overflow: "hidden" }}>
-                {shown.map((post) =>
-                  tile(post, {
-                    flex: "none",
-                    width: `calc((100% - ${gap * (slots - 1)}px) / ${slots})`,
-                  }),
-                )}
+              <div style={{ overflow: "hidden" }}>
+                <div style={trackStyle(nav.current)}>
+                  {shown.map((post) =>
+                    tile(post, {
+                      flex: "none",
+                      width: `calc((100% - ${gap * (slots - 1)}px) / ${slots})`,
+                    }),
+                  )}
+                </div>
               </div>
-              {pages > 1 && (
-                <>
-                  <Arrow side="left" />
-                  <Arrow side="right" />
-                </>
-              )}
+              {pages > 1 && nav.arrows}
             </div>
-            {pages > 1 && <Dots count={Math.min(pages, 8)} />}
+            {pages > 1 && nav.dots}
           </div>
         );
         break;
@@ -614,6 +658,7 @@ export default function FeedPreview({
         const smallCols = Math.max(1, cols - 1);
         const perPage = 1 + smallCols * 2;
         const pages = Math.ceil(shown.length / perPage);
+        const hlNav = pager(pages);
         const shadow = "0 6px 14px rgba(0,0,0,0.1)";
         body = (
           <div>
@@ -627,18 +672,13 @@ export default function FeedPreview({
                   padding: "4px 0 10px",
                 }}
               >
-                {shown.slice(0, perPage).map((post, i) =>
+                {shown.slice(hlNav.current * perPage, (hlNav.current + 1) * perPage).map((post, i) =>
                   tile(post, i === 0 ? { gridColumn: "span 2", gridRow: "span 2", boxShadow: shadow } : { boxShadow: shadow }),
                 )}
               </div>
-              {pages > 1 && (
-                <>
-                  <Arrow side="left" />
-                  <Arrow side="right" />
-                </>
-              )}
+              {pages > 1 && hlNav.arrows}
             </div>
-            {pages > 1 && <Dots count={Math.min(pages, 8)} />}
+            {pages > 1 && hlNav.dots}
           </div>
         );
         break;
@@ -646,9 +686,10 @@ export default function FeedPreview({
       case "collage": {
         // Same as the storefront: big post in the centre, small posts on both
         // sides (nearest first, alternating), 9 per page; the first page shown.
-        const page = shown.slice(0, 9);
         const pages = Math.ceil(shown.length / 9);
-        const sides = page.length - 1 > 4 ? 2 : 1;
+        const clNav = pager(pages);
+        const pagePosts = shown.slice(clNav.current * 9, clNav.current * 9 + 9);
+        const sides = pagePosts.length - 1 > 4 ? 2 : 1;
         const clCols = sides * 2 + 2;
         const slots = [
           [sides, 1], [sides + 3, 1], [sides, 2], [sides + 3, 2],
@@ -666,7 +707,7 @@ export default function FeedPreview({
                   width: `${(clCols / 6) * 100}%`,
                 }}
               >
-                {page.map((post, i) =>
+                {pagePosts.map((post, i) =>
                   tile(
                     post,
                     i === 0
@@ -675,14 +716,9 @@ export default function FeedPreview({
                   ),
                 )}
               </div>
-              {pages > 1 && (
-                <>
-                  <Arrow side="left" />
-                  <Arrow side="right" />
-                </>
-              )}
+              {pages > 1 && clNav.arrows}
             </div>
-            {pages > 1 && <Dots count={Math.min(pages, 8)} />}
+            {pages > 1 && clNav.dots}
           </div>
         );
         break;
@@ -690,7 +726,10 @@ export default function FeedPreview({
       case "coverflow": {
         // Same geometry as the storefront: centre post full size, neighbours
         // scaled to 0.9 and tilted 14deg toward it.
-        const center = Math.min(Math.floor((shown.length - 1) / 2), 2);
+        // Arrows move the centre post (starting where the storefront does).
+        const start = Math.min(Math.floor((shown.length - 1) / 2), 2);
+        const cfNav = pager(shown.length);
+        const center = Math.min(shown.length - 1, (start + cfNav.current) % Math.max(1, shown.length));
         const visible = [center - 1, center, center + 1].filter((i) => i >= 0 && i < shown.length);
         const width = device === "mobile" ? "33%" : "34%";
         body = (
@@ -709,10 +748,18 @@ export default function FeedPreview({
                 });
               })}
             </div>
-            {shown.length > 3 && (
+            {shown.length > 1 && (
               <>
-                <Arrow side="left" />
-                <Arrow side="right" />
+                <Arrow
+                  side="left"
+                  disabled={center === 0}
+                  onClick={() => setPage(Math.max(-start, cfNav.current - 1))}
+                />
+                <Arrow
+                  side="right"
+                  disabled={center >= shown.length - 1}
+                  onClick={() => setPage(cfNav.current + 1)}
+                />
               </>
             )}
           </div>
@@ -947,22 +994,20 @@ export default function FeedPreview({
         break;
       case "shop_slider": {
         const slots = Math.max(1, Math.min(cols, shown.length));
+        const ssNav = pager(Math.ceil(shown.length / slots));
         body = (
           <div style={{ position: "relative" }}>
-            <div style={{ display: "flex", gap, overflow: "hidden" }}>
-              {shown.map((post) => (
-                <div key={post.key} style={{ flex: "none", minWidth: 0, width: `calc((100% - ${gap * (slots - 1)}px) / ${slots})` }}>
-                  {tile(post)}
-                  {post.productCount > 0 && <ProductStrip />}
-                </div>
-              ))}
+            <div style={{ overflow: "hidden" }}>
+              <div style={trackStyle(ssNav.current)}>
+                {shown.map((post) => (
+                  <div key={post.key} style={{ flex: "none", minWidth: 0, width: `calc((100% - ${gap * (slots - 1)}px) / ${slots})` }}>
+                    {tile(post)}
+                    {post.productCount > 0 && <ProductStrip />}
+                  </div>
+                ))}
+              </div>
             </div>
-            {shown.length > slots && (
-              <>
-                <Arrow side="left" />
-                <Arrow side="right" />
-              </>
-            )}
+            {shown.length > slots && ssNav.arrows}
           </div>
         );
         break;
