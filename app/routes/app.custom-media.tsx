@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { useFetcher, useLoaderData, useNavigate } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import {
@@ -29,6 +29,9 @@ import { interpolate } from "../i18n/format";
 import type { ProductTaggerDictionary } from "../components/ProductTagger";
 import PageFooter from "../components/PageFooter";
 import ProductTagger from "../components/ProductTagger";
+import { getFeed, getMediaGallery } from "../feed.server";
+import { normalizeMediaSource } from "../media-source";
+import prisma from "../db.server";
 import styles from "../styles/custom-media.module.css";
 import mediaStyles from "../styles/custom-media.module.css?inline";
 
@@ -51,12 +54,22 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const t = getDictionary(locale, "customMedia");
   const tc = getDictionary(locale, "common");
   const tProduct = getDictionary<ProductTaggerDictionary>(locale, "productTagger");
+  // "Show in your storefront" note: only when the shop has both kinds.
+  const [feed, instagramCount, gallery] = await Promise.all([
+    getFeed(session.shop),
+    prisma.instagramPost.count({ where: { shop: session.shop, hidden: false } }),
+    getMediaGallery(session.shop),
+  ]);
 
   return {
     t,
     tc,
     tProduct,
     canTagProducts,
+    mediaSource: normalizeMediaSource(feed?.mediaSource),
+    hasInstagramPosts: instagramCount > 0,
+    // The Media gallery's Feed ID (once created in the Gallery editor).
+    galleryId: gallery?.id ?? null,
     media: media.map((item) => ({
       ...item,
       url: resolveMediaUrl(item.url),
@@ -244,7 +257,9 @@ function MediaGlyph({
 }
 
 export default function CustomMedia() {
-  const { media, canTagProducts, t, tc, tProduct } = useLoaderData<typeof loader>();
+  const { media, canTagProducts, t, tc, tProduct, mediaSource, hasInstagramPosts, galleryId } =
+    useLoaderData<typeof loader>();
+  const navigate = useNavigate();
   const fetcher = useFetcher<typeof action>();
   const uploadFetcher = useFetcher<typeof action>();
   const itemFetcher = useFetcher<typeof action>();
@@ -416,6 +431,63 @@ export default function CustomMedia() {
             <MediaGlyph name="image" size={25} />
           </div>
         </header>
+
+        {hasInstagramPosts && media.some((item) => !item.hidden) && (
+          <div className={styles.sourceNote} role="note">
+            <div>
+              <strong>
+                {interpolate(t.sourceNoteTitle, {
+                  source:
+                    mediaSource === "instagram"
+                      ? t.sourceNameInstagram
+                      : mediaSource === "custom"
+                        ? t.sourceNameCustom
+                        : t.sourceNameBoth,
+                })}
+              </strong>
+              <span>{t.sourceNoteBody}</span>
+            </div>
+            <button type="button" className={styles.sourceNoteLink} onClick={() => navigate("/app/settings")}>
+              {t.sourceNoteLink}
+            </button>
+          </div>
+        )}
+
+        <section className={styles.galleryEditorCard} aria-labelledby="gallery-editor-heading">
+          <div className={styles.galleryEditorIcon} aria-hidden="true">
+            <MediaGlyph name="image" size={20} />
+          </div>
+          <div className={styles.galleryEditorCopy}>
+            <h2 id="gallery-editor-heading">{t.galleryEditorHeading}</h2>
+            <p>{t.galleryEditorBody}</p>
+            {galleryId && (
+              <div className={styles.galleryEditorId}>
+                <span>{t.galleryFeedIdLabel}</span>
+                <code>{galleryId}</code>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(galleryId);
+                      shopify.toast.show(t.galleryIdCopied);
+                    } catch {
+                      window.prompt(t.galleryFeedIdLabel, galleryId);
+                    }
+                  }}
+                >
+                  {t.galleryCopy}
+                </button>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            className={styles.galleryEditorButton}
+            onClick={() => navigate("/app/media-gallery")}
+          >
+            {t.galleryEditorButton}
+          </button>
+        </section>
 
         <div className={styles.addMethods}>
           <section

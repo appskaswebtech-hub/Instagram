@@ -9,7 +9,9 @@ import {
   refreshInstagramStories,
 } from "../instagram.server";
 import { getVisibleCustomMedia } from "../custom-media.server";
-import { getStorefrontFeed, mobileFeedSettings, withSharedHeading } from "../feed.server";
+import { getMediaGallery, getStorefrontFeed, mobileFeedSettings, withSharedHeading } from "../feed.server";
+import { sortByFeedOrder, sortPostsBy } from "../feed-order";
+import { effectiveMediaSource, normalizeMediaSource } from "../media-source";
 import { resolveMediaUrl } from "../uploads.server";
 import { getCachedPlanHandle, getPostLimitForPlan } from "../plan-limits.server";
 import { canUseProductTagging } from "../product-tags.server";
@@ -58,13 +60,25 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // a feed whose layout is (see getStorefrontFeed).
   const requestedFeedId = new URL(request.url).searchParams.get("feed");
   const planHandle = await getCachedPlanHandle(session.shop);
-  const [customMedia, firstPosts, storedFeed, account, popup] = await Promise.all([
+  const [customMedia, firstPosts, chosenFeed, account, popup] = await Promise.all([
     getVisibleCustomMedia(session.shop),
     getInstagramPosts(session.shop),
     getStorefrontFeed(session.shop, requestedFeedId, (layout) => canUseLayout(layout, planHandle)),
     getInstagramAccount(session.shop),
     getPopupSettings(session.shop),
   ]);
+  // Settings "Show in your storefront: Custom media only": Instagram feeds'
+  // blocks show the Media gallery (its own design) when it exists.
+  let storedFeed = chosenFeed;
+  if (
+    chosenFeed &&
+    chosenFeed.kind !== "media" &&
+    normalizeMediaSource(chosenFeed.mediaSource) === "custom" &&
+    customMedia.length > 0
+  ) {
+    const gallery = await getMediaGallery(session.shop);
+    if (gallery && gallery.status !== "paused") storedFeed = gallery;
+  }
   // Title/subtitle are shared by both devices (older feeds may have them on one only).
   const feed = storedFeed ? withSharedHeading(storedFeed) : storedFeed;
 
@@ -74,6 +88,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   if (account && (await ensureFreshInstagramMedia(session.shop, firstPosts))) {
     instagramPosts = await getInstagramPosts(session.shop);
   }
+  // The feed's own drag order: computers, and phones (their own, if set).
+  const desktopInstagram = sortByFeedOrder(instagramPosts, storedFeed?.postOrder);
+  const mobileInstagram = sortByFeedOrder(
+    instagramPosts,
+    storedFeed?.mobilePostOrder ?? storedFeed?.postOrder,
+  );
 
   // Keep follower/post counts fresh in the background (at most every few hours).
   if (account) void refreshInstagramProfile(session.shop).catch(() => {});
@@ -141,20 +161,75 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ...(canUseAdvancedSettings(planHandle) ? {} : ADVANCED_DEFAULTS),
   });
 
-  const posts = [
-    ...customMedia.map(storefrontCustomMedia),
-    ...instagramPosts.map(storefrontInstagramPost),
-  ]
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned))
-    // The plan's limit, and the feed's own "Number of posts" (the larger of
-    // its desktop and phone values; the widget trims to the visitor's device).
-    .slice(
-      0,
-      Math.min(postLimit, Math.max(feed?.postsLimit ?? postLimit, mobileFeed?.postsLimit ?? 0)),
-    );
+  // "Show in your storefront" (Settings): Instagram posts, custom media or
+  // both; a source with nothing to show falls back to the other one.
+  // The Media gallery shows only custom media, whatever Settings says.
+  const isMediaGallery = storedFeed?.kind === "media";
+  const source = isMediaGallery
+    ? { custom: true, instagram: false }
+    : effectiveMediaSource(
+        feed?.mediaSource,
+        customMedia.length > 0,
+        instagramPosts.some((post) => !post.hidden),
+      );
+  // The Media gallery's own drag order of its custom media, per device.
+  const customKey = (item: (typeof customMedia)[number]) => `custom-${item.id}`;
+  const desktopCustom = isMediaGallery
+    ? sortByFeedOrder(customMedia, storedFeed?.postOrder, customKey)
+    : customMedia;
+  const mobileCustom = isMediaGallery
+    ? sortByFeedOrder(customMedia, storedFeed?.mobilePostOrder ?? storedFeed?.postOrder, customKey)
+    : customMedia;
+  const postsFrom = (instagram: typeof instagramPosts, custom: typeof customMedia) => [
+    ...(source.custom ? custom : []).map((item) => ({
+      out: storefrontCustomMedia(item),
+      pinned: item.pinned,
+      time: item.createdAt.getTime(),
+      likes: null as number | null,
+      comments: null as number | null,
+    })),
+    ...(source.instagram ? instagram : []).map((post) => ({
+      out: storefrontInstagramPost(post),
+      pinned: post.pinned,
+      time: new Date(post.timestamp).getTime(),
+      likes: post.likeCount,
+      comments: post.commentsCount,
+    })),
+  ];
+  // The plan's limit, and the feed's own "Number of posts" (the larger of
+  // its desktop and phone values; the widget trims to the visitor's device).
+  const listLimit = Math.min(
+    postLimit,
+    Math.max(feed?.postsLimit ?? postLimit, mobileFeed?.postsLimit ?? 0),
+  );
+  // "Sort posts" (feed editor), per device; pinned posts always lead.
+  const listFor = (
+    instagram: typeof instagramPosts,
+    custom: typeof customMedia,
+    sortOrder: string | undefined,
+  ) =>
+    sortPostsBy(postsFrom(instagram, custom), sortOrder, (item) => item)
+      .slice(0, listLimit)
+      .map((item) => item.out);
+  const desktopSort = feed?.sortOrder ?? "custom";
+  const mobileSort = mobileFeed?.sortOrder ?? desktopSort;
+  const posts = listFor(desktopInstagram, desktopCustom, desktopSort);
+  // Phones get their own list only when it differs (own sort or drag order).
+  const mobileList = listFor(mobileInstagram, mobileCustom, mobileSort);
+  const sameOrder =
+    mobileList.length === posts.length && mobileList.every((post, i) => post.id === posts[i].id);
+  const mobileOnly = sameOrder ? null : mobileList;
 
   const canTagProducts = canUseProductTagging(planHandle);
-  const postsWithProducts = await withProductTags(session.shop, posts, canTagProducts);
+  const desktopIds = new Set(posts.map((post) => post.id));
+  const tagged = await withProductTags(
+    session.shop,
+    [...posts, ...(mobileOnly ?? []).filter((post) => !desktopIds.has(post.id))],
+    canTagProducts,
+  );
+  const taggedById = new Map(tagged.map((post) => [post.id, post]));
+  const postsWithProducts = posts.map((post) => taggedById.get(post.id)!);
+  const mobilePosts = mobileOnly ? mobileOnly.map((post) => taggedById.get(post.id)!) : null;
 
   // The storefront has no merchant-admin-locale signal to auto-detect from,
   // so it only honors an explicit override (Settings page); "auto"/unset
@@ -166,6 +241,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return Response.json({
     posts: postsWithProducts,
+    // Phones' list when their "Sort posts" differs from desktop (else null).
+    mobilePosts,
     // Active Instagram stories (Stories bar layout only).
     stories: stories.map((story) => ({
       id: story.id,

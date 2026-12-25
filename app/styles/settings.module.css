@@ -186,3 +186,11 @@
   font-weight: 650;
   letter-spacing: 0;
 }
+.sourceHint {
+  margin-top: 6px !important;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #f6efff;
+  color: #5b3a86 !important;
+  font-size: 12px;
+}

@@ -785,3 +785,135 @@
     animation: none;
   }
 }
+
+/* Both Instagram posts and custom media: which ones the storefront shows. */
+.sourceNote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border: 1px solid #e4d2f5;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #f4ebff, #fdf4fa);
+}
+.sourceNote > div {
+  display: grid;
+  gap: 3px;
+}
+.sourceNote strong {
+  color: #4b2a73;
+  font-size: 13px;
+}
+.sourceNote span {
+  color: #6d6577;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.sourceNoteLink {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border: 1px solid #d9c2f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #6b2fa6;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sourceNoteLink:hover {
+  background: #f0e4fc;
+}
+@media (max-width: 599px) {
+  .sourceNote {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Gallery editor: the Media gallery (custom media only) has its own editor. */
+.galleryEditorCard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 16px 20px;
+  border: 1px solid #ecdcf3;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 14px #66367f08;
+}
+.galleryEditorIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #f1e4fd, #fde7f1);
+  color: #7a35b0;
+}
+.galleryEditorCopy {
+  flex: 1;
+  min-width: 0;
+}
+.galleryEditorCopy h2 {
+  margin: 0 0 3px;
+  color: #3d2a4d;
+  font-size: 15px;
+  font-weight: 650;
+}
+.galleryEditorCopy p {
+  margin: 0;
+  color: #6d6577;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.galleryEditorId {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  color: #6d6577;
+  font-size: 12px;
+}
+.galleryEditorId code {
+  padding: 3px 8px;
+  border: 1px solid #e6dcef;
+  border-radius: 6px;
+  background: #faf7fd;
+  color: #3d2a4d;
+  font-size: 12px;
+}
+.galleryEditorId button {
+  padding: 3px 10px;
+  border: 1px solid #d9c2f0;
+  border-radius: 999px;
+  background: #fff;
+  color: #6b2fa6;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.galleryEditorButton {
+  flex-shrink: 0;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(115deg, #793bb4, #b92c81 65%, #c43c61);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 3px 10px #962fbf2e;
+}
+.galleryEditorButton:hover {
+  filter: brightness(1.06);
+}
+@media (max-width: 749px) {
+  .galleryEditorCard {
+    flex-wrap: wrap;
+  }
+}

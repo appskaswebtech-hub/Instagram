@@ -1,5 +1,7 @@
 import { DEVICE_SHARED_KEYS, mergeSharedHeading } from "./feed-settings";
 import prisma from "./db.server";
+import { normalizeSortOrder } from "./feed-order";
+export { sortByFeedOrder } from "./feed-order";
 import { resolveMediaUrl } from "./uploads.server";
 
 // A shop can have several feeds (display configurations of the same posts).
@@ -44,14 +46,43 @@ export function normalizeLayout(value: unknown): FeedLayout {
 
 export const FEED_STATUSES = ["active", "paused"] as const;
 
+export const MEDIA_GALLERY_KIND = "media";
+
 const DEFAULT_ORDER = [{ isDefault: "desc" as const }, { createdAt: "asc" as const }];
 
+/** Feeds shown and edited as feeds; the Media gallery is kept apart. */
+const FEEDS_ONLY = { kind: { not: MEDIA_GALLERY_KIND } };
+
 export function listFeeds(shop: string) {
-  return prisma.feed.findMany({ where: { shop }, orderBy: DEFAULT_ORDER });
+  return prisma.feed.findMany({ where: { shop, ...FEEDS_ONLY }, orderBy: DEFAULT_ORDER });
 }
 
 export function getDefaultFeed(shop: string) {
-  return prisma.feed.findFirst({ where: { shop }, orderBy: DEFAULT_ORDER });
+  return prisma.feed.findFirst({ where: { shop, ...FEEDS_ONLY }, orderBy: DEFAULT_ORDER });
+}
+
+/** The shop's Media gallery (custom media only, own editor), if created. */
+export function getMediaGallery(shop: string) {
+  return prisma.feed.findFirst({ where: { shop, kind: MEDIA_GALLERY_KIND } });
+}
+
+/** The shop's Media gallery, created (Grid, not the default feed) if needed. */
+export async function ensureMediaGallery(shop: string, name: string, title: string) {
+  const existing = await getMediaGallery(shop);
+  if (existing) return existing;
+  return prisma.feed.create({
+    data: {
+      ...(await sharedSettings(shop)),
+      shop,
+      kind: MEDIA_GALLERY_KIND,
+      name,
+      layout: "grid",
+      title,
+      showTitle: true,
+      showProfile: false,
+      isDefault: false,
+    },
+  });
 }
 
 /** Backwards-compatible alias: "the shop's feed" means its default feed. */
@@ -77,11 +108,31 @@ export async function getStorefrontFeed(
   const fits = (feed: { layout: string; mobileSettings: string | null }) =>
     allowsLayout(feed.layout) && allowsLayout(mobileFeedSettings(feed)?.layout ?? feed.layout);
   const requested = id ? await getFeedById(shop, id) : null;
+  // The Media gallery is served as chosen (the proxy shows a layout above
+  // the plan as Grid).
+  if (requested?.kind === MEDIA_GALLERY_KIND) return requested;
   if (requested && fits(requested)) return requested;
   const feeds = await listFeeds(shop);
   const chosen = requested ?? feeds[0] ?? null;
   if (!chosen) return null;
   return feeds.find((feed) => feed.status !== "paused" && fits(feed)) ?? chosen;
+}
+
+/**
+ * Saves a feed's own order of Instagram posts: computers (postOrder, also
+ * Main feed's drag and drop) or phones (mobilePostOrder).
+ */
+export async function saveFeedPostOrder(
+  shop: string,
+  feedId: string,
+  orderedIds: string[],
+  device: "desktop" | "mobile" = "desktop",
+) {
+  const value = JSON.stringify(orderedIds.slice(0, 2000));
+  await prisma.feed.updateMany({
+    where: { shop, id: feedId },
+    data: device === "mobile" ? { mobilePostOrder: value } : { postOrder: value },
+  });
 }
 
 /** The feed with this id if it belongs to the shop, otherwise the default. */
@@ -141,6 +192,8 @@ export interface FeedEditorInput {
   overlayLogo: boolean;
   overlayContent: boolean;
   customCss: string;
+  /** "Sort posts": custom, newest, oldest, most_liked, most_commented. */
+  sortOrder: string;
 }
 
 export const MAX_FEED_POSTS = 400;
@@ -160,6 +213,7 @@ const SHARED_SETTING_FIELDS = [
   "autoShowNewPosts",
   "onPostClick",
   "language",
+  "mediaSource",
 ] as const;
 
 async function sharedSettings(shop: string) {
@@ -168,11 +222,20 @@ async function sharedSettings(shop: string) {
   return Object.fromEntries(SHARED_SETTING_FIELDS.map((key) => [key, existing[key]]));
 }
 
+/**
+ * Creates the shop's first feed (default, Grid) when it has none. Called
+ * right after Instagram is connected so the posts show without setup.
+ */
+export async function ensureDefaultFeed(shop: string) {
+  if ((await prisma.feed.count({ where: { shop, ...FEEDS_ONLY } })) > 0) return null;
+  return createFeed(shop, { name: "Main feed", layout: "grid" });
+}
+
 export async function createFeed(
   shop: string,
   data: { name: string; layout: string } & Partial<FeedInput>,
 ) {
-  const hasDefault = (await prisma.feed.count({ where: { shop, isDefault: true } })) > 0;
+  const hasDefault = (await prisma.feed.count({ where: { shop, isDefault: true, ...FEEDS_ONLY } })) > 0;
   return prisma.feed.create({
     data: {
       ...(await sharedSettings(shop)),
@@ -218,7 +281,8 @@ export async function updateFeedMeta(
 
 export async function setDefaultFeed(shop: string, id: string) {
   const feed = await getFeedById(shop, id);
-  if (!feed) return;
+  // The Media gallery is never the default feed.
+  if (!feed || feed.kind === MEDIA_GALLERY_KIND) return;
   await prisma.$transaction([
     prisma.feed.updateMany({ where: { shop }, data: { isDefault: false } }),
     prisma.feed.update({ where: { id }, data: { isDefault: true } }),
@@ -242,7 +306,7 @@ export async function deleteFeed(shop: string, id: string) {
   await prisma.feed.delete({ where: { id: feed.id } });
   if (feed.isDefault) {
     const next = await prisma.feed.findFirst({
-      where: { shop },
+      where: { shop, ...FEEDS_ONLY },
       orderBy: { createdAt: "asc" },
     });
     if (next) {
@@ -258,6 +322,8 @@ export interface FeedDesignSettingsInput {
   autoShowNewPosts: boolean;
   onPostClick: string;
   language: string;
+  /** "Show in your storefront": both, instagram or custom. */
+  mediaSource: string;
 }
 
 /** Shop-wide settings (Settings page) apply to every feed of the shop. */
@@ -411,6 +477,7 @@ function sanitizeBuilderFields(raw: Partial<FeedBuilderInput>) {
       overlayLogo: raw.overlayLogo !== false,
       overlayContent: raw.overlayContent === true,
       customCss: String(raw.customCss ?? "").slice(0, 20000),
+      sortOrder: normalizeSortOrder(raw.sortOrder),
   };
 }
 

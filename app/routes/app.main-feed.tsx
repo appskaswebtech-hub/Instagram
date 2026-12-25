@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
 import { useFetcher, useLoaderData, useNavigate } from "react-router";
-import { SaveBar, useAppBridge } from "@shopify/app-bridge-react";
+import { useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
@@ -23,24 +23,21 @@ import {
   countUnsyncedInstagramPosts,
 } from "../instagram.server";
 import {
+  ensureDefaultFeed,
   getFeedByIdOrDefault,
-  mobileFeedSettings,
-  withSharedHeading,
+  listFeeds,
+  saveFeedPostOrder,
   saveFeed,
   updateFeedMeta,
   type FeedInput,
 } from "../feed.server";
-import LayoutPreview from "../components/LayoutPreview";
-import PlanBadge from "../components/PlanBadge";
-import UpgradeModal, { type UpgradePrompt } from "../components/UpgradeModal";
-import LayoutPreviewModal from "../components/LayoutPreviewModal";
-import type { PreviewPost, PreviewSettings } from "../components/FeedPreview";
-import type { PreviewProfile } from "../components/LayoutPreview";
-import { canUseAdvancedSettings, canUseLayout, isComingSoon, layoutPlan, normalizePlan } from "../plans";
+import { canUseAdvancedSettings, canUseLayout, normalizePlan } from "../plans";
 import { getCachedPlanHandle, getPostLimitForPlan } from "../plan-limits.server";
 import { resolveMediaUrl } from "../uploads.server";
 import { getCustomMedia } from "../custom-media.server";
 import { getYouTubeThumbnailUrl } from "../youtube";
+import { sortByFeedOrder, sortPostsBy } from "../feed-order";
+import { instagramFeedSource } from "../media-source";
 import { getThemeStatus } from "../theme-status.server";
 import {
   addCollectionTag,
@@ -48,14 +45,11 @@ import {
   canUseProductTagging,
   getProductTagsForPosts,
   removeProductTag,
-  type CollectionSearchResult,
-  type ProductSearchResult,
 } from "../product-tags.server";
 import { resolveLocale, getDictionary } from "../i18n/resolve.server";
 import { interpolate } from "../i18n/format";
 import type { ProductTaggerDictionary } from "../components/ProductTagger";
 import PageFooter from "../components/PageFooter";
-import ProductTagger from "../components/ProductTagger";
 import styles from "../styles/main-feed.module.css";
 import feedStyles from "../styles/main-feed.module.css?inline";
 
@@ -94,8 +88,8 @@ const DEFAULT_FEED: FeedInput = {
   colsMobile: 2,
 };
 
-/** Synced posts shown per page in the posts manager. */
-const POSTS_PER_PAGE = 6;
+/** Posts shown in the "Your posts" overview (the editor shows them all). */
+const OVERVIEW_POSTS = 12;
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
@@ -112,7 +106,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   // ?feed=<id> selects which feed to edit; without it (old links, the
   // Instagram OAuth callback) the shop's default feed is edited.
   const requestedFeedId = new URL(request.url).searchParams.get("feed");
-  const feed = await getFeedByIdOrDefault(session.shop, requestedFeedId);
+  let feed = await getFeedByIdOrDefault(session.shop, requestedFeedId);
+  // Connected but no feed yet (e.g. connected before this existed): create
+  // the default feed so the posts show right away.
+  if (!feed && instagramAccount) {
+    await ensureDefaultFeed(session.shop);
+    feed = await getFeedByIdOrDefault(session.shop, null);
+  }
   const planHandle = await getCachedPlanHandle(session.shop);
   const canTagProducts = canUseProductTagging(planHandle);
 
@@ -127,8 +127,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const tProduct = getDictionary<ProductTaggerDictionary>(locale, "productTagger");
   const tSetup = getDictionary(locale, "themeSetup");
   const tEditor = getDictionary(locale, "feedEditor");
-  const tLayouts = getDictionary(locale, "layouts");
-  const tPlans = getDictionary(locale, "plans");
   // null = couldn't read the theme (read_themes not approved yet): keep the steps.
   const themeStatus = await themeStatusPromise;
   const newPostCount = await newPostsPromise;
@@ -144,9 +142,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     target: "newAppsSection",
   });
 
-  // Layout preview popup: the same data as the feed editor's preview -
-  // uploaded media then Instagram posts (pinned first, visible only, capped
-  // by the plan) and the feed's desktop / phone settings.
+  // "Your posts": what the feed shows on computers - uploaded media then
+  // Instagram posts (visible only, the feed's drag order and "Sort posts",
+  // pinned first), capped by the plan. Editing happens in the feed editor.
   const byPinnedThenPosition = <T extends { pinned: boolean; position: number }>(a: T, b: T) =>
     Number(b.pinned) - Number(a.pinned) || a.position - b.position;
   const customMedia = await getCustomMedia(session.shop);
@@ -161,13 +159,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         isVideo,
         caption: item.caption,
         pinned: item.pinned,
-        likeCount: null as number | null,
-        commentsCount: null as number | null,
+        time: item.createdAt.getTime(),
+        likes: null as number | null,
+        comments: null as number | null,
       };
     });
-  const previewInstagram = [...posts]
+  const previewInstagram = sortByFeedOrder([...posts].sort(byPinnedThenPosition), feed?.postOrder)
     .filter((post) => !post.hidden)
-    .sort(byPinnedThenPosition)
     .map((post) => ({
       key: post.id,
       thumb: post.thumbnailUrl
@@ -178,70 +176,42 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       isVideo: post.mediaType === "VIDEO",
       caption: post.caption,
       pinned: post.pinned,
-      likeCount: post.likeCount,
-      commentsCount: post.commentsCount,
+      time: new Date(post.timestamp).getTime(),
+      likes: post.likeCount,
+      comments: post.commentsCount,
     }));
-  const previewTags = await getProductTagsForPosts(
-    session.shop,
-    previewCustom.map((item) => item.key),
-  );
-  const previewMedia = [...previewCustom, ...previewInstagram]
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned))
+  // "Show in your storefront" (Settings): Instagram, custom media or both.
+  const source = instagramFeedSource(feed?.mediaSource, previewCustom.length > 0, previewInstagram.length > 0);
+  const previewMedia = sortPostsBy(
+    [...(source.custom ? previewCustom : []), ...(source.instagram ? previewInstagram : [])],
+    feed?.sortOrder,
+    (item) => item,
+  )
     .slice(0, getPostLimitForPlan(planHandle))
     .map((item) => ({
       key: item.key,
       thumb: item.thumb,
       isVideo: item.isVideo,
       caption: item.caption,
-      likeCount: item.likeCount,
-      commentsCount: item.commentsCount,
-      productCount: (previewTags.get(item.key) ?? tagsByPostKey.get(item.key) ?? []).length,
     }));
-  const sharedFeed = feed ? withSharedHeading(feed) : null;
-  // No feed saved yet: preview the look a new feed starts with.
-  const starterLook = {
-    ...DEFAULT_FEED,
-    title: tLayouts.defaultTitle,
-    showTitle: true,
-    profileAvatar: true,
-    profileName: true,
-    profileFollow: true,
-    profileFollowers: true,
-    profilePosts: true,
-  };
-  const previewDesktop = sharedFeed
-    ? { ...sharedFeed, title: sharedFeed.title ?? "", subtitle: sharedFeed.subtitle ?? "" }
-    : starterLook;
-  const phone = sharedFeed ? mobileFeedSettings(sharedFeed) : null;
-  const previewMobile = phone ? { ...phone, title: phone.title ?? "", subtitle: phone.subtitle ?? "" } : previewDesktop;
-
-  // Header of the layout preview popup, like the storefront's profile row.
-  const count = (value: number | null | undefined, word: string, sample: string) =>
-    value === null || value === undefined ? sample : `${new Intl.NumberFormat(locale).format(value)} ${word}`;
-  const previewProfile: PreviewProfile = {
-    name: instagramAccount?.username ?? "yourstore",
-    avatar: instagramAccount?.profilePictureUrl ? resolveMediaUrl(instagramAccount.profilePictureUrl) : null,
-    followers: count(instagramAccount?.followersCount, tLayouts.followersWord, tLayouts.sampleFollowers),
-    posts: count(instagramAccount?.mediaCount, tLayouts.postsWord, tLayouts.samplePosts),
-    follow: tLayouts.follow,
-    title: tLayouts.defaultTitle,
-  };
 
   return {
     shop: session.shop,
-    previewProfile,
     previewMedia,
-    previewDesktop,
-    previewMobile,
     locale,
     t,
     tc,
     tProduct,
     tSetup,
     tEditor,
-    tLayouts,
-    tPlans,
     plan: normalizePlan(planHandle),
+    // Every feed of the shop, for the "Your posts" feed picker.
+    feedOptions: (await listFeeds(session.shop)).map((item) => ({
+      id: item.id,
+      name: item.name,
+      isDefault: item.isDefault,
+      paused: item.status === "paused",
+    })),
     feedMeta: feed
       ? {
           id: feed.id,
@@ -332,7 +302,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const order = String(formData.get("order") ?? "")
       .split(",")
       .filter(Boolean);
-    await reorderInstagramPosts(session.shop, order);
+    // Each feed has its own order; without a feed id (old clients) the
+    // shared order is updated as before.
+    const orderFeedId = formData.get("feedId") ? String(formData.get("feedId")) : null;
+    if (orderFeedId) await saveFeedPostOrder(session.shop, orderFeedId, order);
+    else await reorderInstagramPosts(session.shop, order);
     return { type: "updated" as const };
   }
 
@@ -423,183 +397,28 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 export default function Index() {
   const fetcher = useFetcher<typeof action>();
-  const postFetcher = useFetcher<typeof action>();
   const {
     shop,
     instagram,
-    posts,
-    feed,
-    canTagProducts,
     locale,
     t,
     tc,
-    tProduct,
     tSetup,
     tEditor,
-    tLayouts,
-    tPlans,
-    plan,
     feedMeta,
+    feedOptions,
     justCreated,
     themeSetup,
-    previewProfile,
     previewMedia,
-    previewDesktop,
-    previewMobile,
   } = useLoaderData<typeof loader>();
 
   const shopify = useAppBridge();
   const navigate = useNavigate();
-  // Clicking a layout above the plan opens the "Unlock <layout>" popup.
-  const [upgrade, setUpgrade] = useState<UpgradePrompt>(null);
-  // Clicking an available layout also opens a storefront preview of it.
-  const [previewLayout, setPreviewLayout] = useState<string | null>(null);
-  // Posts to show / size / fit / shape are Basic+ ("Advanced settings").
-  const advancedAllowed = canUseAdvancedSettings(plan);
   const isSubmitting = ["loading", "submitting"].includes(fetcher.state);
   const isSyncing = isSubmitting && fetcher.formData?.get("intent") === "sync";
-  const isSaving =
-    isSubmitting && fetcher.formData?.get("intent") === "saveFeed";
   const isDisconnecting =
     isSubmitting && fetcher.formData?.get("intent") === "disconnectInstagram";
-  const [postShape, setPostShape] = useState(feed.postShape);
-  const [cornerRadius, setCornerRadius] = useState(String(feed.cornerRadius));
   const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
-  // Shopify's "Unsaved changes" bar (Discard / Save) replaces the Save feed
-  // button: it opens on the first edit in the feed settings form.
-  const formRef = useRef<HTMLFormElement>(null);
-  const [formDirty, setFormDirty] = useState(false);
-  // Bumped by Discard to remount the form with the saved values.
-  const [formVersion, setFormVersion] = useState(0);
-  useEffect(() => {
-    const form = formRef.current;
-    if (!form) return;
-    const markDirty = () => setFormDirty(true);
-    // Capture phase: Polaris fields' change events may not bubble.
-    form.addEventListener("input", markDirty, true);
-    form.addEventListener("change", markDirty, true);
-    return () => {
-      form.removeEventListener("input", markDirty, true);
-      form.removeEventListener("change", markDirty, true);
-    };
-  }, [formVersion]);
-  const discardFormChanges = () => {
-    setPostShape(feed.postShape);
-    setCornerRadius(String(feed.cornerRadius));
-    setFormVersion((version) => version + 1);
-    setFormDirty(false);
-  };
-  const [postFilter, setPostFilter] = useState<"all" | "shown" | "hidden">(
-    "all",
-  );
-  const [postPage, setPostPage] = useState(1);
-  const [selectedPostIds, setSelectedPostIds] = useState<Set<string>>(
-    new Set(),
-  );
-  const [taggingId, setTaggingId] = useState<string | null>(null);
-
-  const togglePostPin = (id: string, pinned: boolean) =>
-    postFetcher.submit(
-      { intent: "pinPost", id, pinned: String(!pinned) },
-      { method: "POST" },
-    );
-
-  const togglePostHide = (id: string, hidden: boolean) =>
-    postFetcher.submit(
-      { intent: "hidePost", id, hidden: String(!hidden) },
-      { method: "POST" },
-    );
-
-  const tagProduct = (id: string, product: ProductSearchResult) =>
-    postFetcher.submit(
-      {
-        intent: "tagProduct",
-        id,
-        productId: product.id,
-        productHandle: product.handle,
-        productTitle: product.title,
-        productPrice: product.price,
-        productCurrencyCode: product.currencyCode,
-        productImageUrl: product.imageUrl ?? "",
-        productVariantId: product.variantId,
-      },
-      { method: "POST" },
-    );
-
-  const tagCollection = (id: string, collection: CollectionSearchResult) =>
-    postFetcher.submit(
-      {
-        intent: "tagCollection",
-        id,
-        collectionId: collection.id,
-        collectionHandle: collection.handle,
-        collectionTitle: collection.title,
-        collectionImageUrl: collection.imageUrl ?? "",
-      },
-      { method: "POST" },
-    );
-
-  const untagProduct = (tagId: string) =>
-    postFetcher.submit({ intent: "untagProduct", tagId }, { method: "POST" });
-
-  const togglePostSelected = (id: string) =>
-    setSelectedPostIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-
-  const applyBulkHide = (hidden: boolean) => {
-    postFetcher.submit(
-      {
-        intent: "bulkHidePosts",
-        ids: [...selectedPostIds].join(","),
-        hidden: String(hidden),
-      },
-      { method: "POST" },
-    );
-    setSelectedPostIds(new Set());
-  };
-
-  const [orderedPosts, setOrderedPosts] = useState(() =>
-    [...posts].sort((a, b) => a.position - b.position),
-  );
-  const dragIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    setOrderedPosts([...posts].sort((a, b) => a.position - b.position));
-  }, [posts]);
-
-  const handleDragStart = (id: string) => (event: React.DragEvent) => {
-    dragIdRef.current = id;
-    event.dataTransfer.setData("text/plain", id);
-    event.dataTransfer.effectAllowed = "move";
-  };
-
-  const handleDragOver = (event: React.DragEvent) => {
-    event.preventDefault();
-  };
-
-  const handleDrop = (targetId: string) => (event: React.DragEvent) => {
-    event.preventDefault();
-    const draggedId = dragIdRef.current;
-    dragIdRef.current = null;
-    if (!draggedId || draggedId === targetId) return;
-
-    const next = [...orderedPosts];
-    const fromIndex = next.findIndex((item) => item.id === draggedId);
-    const toIndex = next.findIndex((item) => item.id === targetId);
-    if (fromIndex === -1 || toIndex === -1) return;
-
-    const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
-    setOrderedPosts(next);
-    postFetcher.submit(
-      { intent: "reorderPosts", order: next.map((item) => item.id).join(",") },
-      { method: "POST" },
-    );
-  };
 
   useEffect(() => {
     if (fetcher.data?.type === "sync") {
@@ -615,14 +434,10 @@ export default function Index() {
     if (fetcher.data?.type === "error") {
       shopify.toast.show(fetcher.data.error, { isError: true });
     }
-    if (fetcher.data?.type === "saveFeed") {
-      setFormDirty(false);
-      shopify.toast.show(t.toastFeedSaved);
-    }
     if (fetcher.data?.type === "disconnect") {
       shopify.toast.show(t.toastDisconnected);
     }
-  }, [fetcher.data, shopify, t.toastSynced, t.toastFeedSaved, t.toastDisconnected, t.syncReconnectToast, t.syncFailedToast]);
+  }, [fetcher.data, shopify, t.toastSynced, t.toastDisconnected, t.syncReconnectToast, t.syncFailedToast]);
 
   useEffect(() => {
     if (justCreated) shopify.toast.show(tEditor.toastCreated);
@@ -638,21 +453,6 @@ export default function Index() {
     }
   };
 
-  const previewImages = posts
-    .filter((post) => !post.hidden)
-    .map((post) => post.thumbnailUrl ?? (post.mediaType === "VIDEO" ? null : post.mediaUrl))
-    .filter((url): url is string => Boolean(url))
-    .slice(0, 8);
-
-  // Layout preview popup: the feed's saved look (as in the feed editor)
-  // with the clicked layout.
-  const previewPosts: PreviewPost[] = previewMedia;
-  const previewSettingsFor = (layout: string | null, mobile: boolean): PreviewSettings | null => {
-    const base = mobile ? previewMobile : previewDesktop;
-    if (!layout || !base) return null;
-    return { ...(base as unknown as PreviewSettings), layout };
-  };
-
   const syncPosts = () =>
     fetcher.submit({ intent: "sync" }, { method: "POST" });
 
@@ -661,60 +461,9 @@ export default function Index() {
     fetcher.submit({ intent: "disconnectInstagram" }, { method: "POST" });
   };
 
-  const saveFeedForm = (formData: FormData) => {
-    formData.set("intent", "saveFeed");
-    fetcher.submit(formData, { method: "POST" });
-  };
-
-  const filteredPosts = orderedPosts.filter((post) =>
-    postFilter === "shown"
-      ? !post.hidden
-      : postFilter === "hidden"
-        ? post.hidden
-        : true,
-  );
-  // 6 posts per page; the page is kept in range when posts are hidden,
-  // filtered or removed by a sync.
-  const pageCount = Math.max(1, Math.ceil(filteredPosts.length / POSTS_PER_PAGE));
-  const currentPage = Math.min(postPage, pageCount);
-  const visiblePosts = filteredPosts.slice(
-    (currentPage - 1) * POSTS_PER_PAGE,
-    currentPage * POSTS_PER_PAGE,
-  );
-
   return (
     <s-page heading={t.pageTitle} inlineSize="large">
       <style>{feedStyles}</style>
-      <SaveBar id="main-feed-save-bar" open={formDirty}>
-        <button
-          {...{ variant: "primary", loading: isSaving ? "" : undefined }}
-          disabled={isSubmitting}
-          onClick={() => formRef.current?.requestSubmit()}
-        >
-          {t.saveBarSave}
-        </button>
-        <button disabled={isSubmitting} onClick={discardFormChanges}>
-          {t.discardButton}
-        </button>
-      </SaveBar>
-      <LayoutPreviewModal
-        layoutName={previewLayout ? interpolate(t.layoutPreviewTitle, { layout: tLayouts[previewLayout] ?? previewLayout }) : null}
-        desktop={previewSettingsFor(previewLayout, false)}
-        mobile={previewSettingsFor(previewLayout, true)}
-        posts={previewPosts}
-        profile={previewProfile}
-        t={t}
-        onClose={() => setPreviewLayout(null)}
-      />
-      <UpgradeModal
-        prompt={upgrade}
-        tp={tPlans}
-        onClose={() => setUpgrade(null)}
-        onUpgrade={() => {
-          setUpgrade(null);
-          navigate("/app/billing");
-        }}
-      />
       <div className={styles.workspace}>
         <div className={styles.pageHeader}>
           <div>
@@ -993,563 +742,95 @@ export default function Index() {
           </details>
         </section>
 
-        <div className={styles.editor}>
-          <form
-            key={formVersion}
-            ref={formRef}
-            id="feed-form"
-            className={styles.settings}
-            onSubmit={(event) => {
-              event.preventDefault();
-              saveFeedForm(new FormData(event.currentTarget));
-            }}
-          >
-            <div className={styles.panelHeader}>
-              <div className={styles.headingIcon} aria-hidden="true">
-                <s-icon type="settings" size="small" />
+        <section className={`${styles.gallery} ${styles.postsOverview}`} aria-labelledby="posts-heading">
+          <div className={styles.galleryHeader}>
+            <div>
+              <div className={styles.galleryTitle}>
+                <h2 id="posts-heading">{t.yourPostsHeading}</h2>
+                <span className={styles.count}>{previewMedia.length}</span>
               </div>
-              <div>
-                <h2>{t.feedSettingsHeading}</h2>
-                <p>{t.feedSettingsSubtitle}</p>
-              </div>
+              <p>{t.yourPostsSubtitle}</p>
             </div>
-
-            <section
-              className={styles.settingsSection}
-              aria-labelledby="layout-heading"
-            >
-              <h3 id="layout-heading">{t.layoutSectionHeading}</h3>
-              {feedMeta && <input type="hidden" name="feedId" value={feedMeta.id} />}
-              <div className={styles.fieldGrid}>
-                {feedMeta && (
-                  <div className={styles.fullWidth}>
-                    <s-text-field
-                      label={tEditor.feedNameLabel}
-                      name="feedName"
-                      defaultValue={feedMeta.name}
-                      maxLength={120}
-                    />
-                  </div>
-                )}
-                <s-select
-                  label={t.postsToShowLabel}
-                  name="postsToShow"
-                  value={feed.postsToShow}
-                  disabled={!advancedAllowed || undefined}
-                  details={advancedAllowed ? undefined : t.advancedPlanDetail}
-                >
-                  <s-option value="own_posts">{t.ownPostsOption}</s-option>
-                  <s-option value="reels">{t.reelsOption}</s-option>
-                </s-select>
-                <s-text-field
-                  label={t.feedTitleLabel}
-                  name="title"
-                  defaultValue={feed.title ?? ""}
-                  placeholder={t.feedTitlePlaceholder}
-                />
-                <fieldset
-                  className={`${styles.layoutField} ${styles.fullWidth}`}
-                >
-                  <legend>{t.layoutLegend}</legend>
-                  <div className={styles.layoutOptions}>
-                    {(
-                      [
-                        "grid",
-                        "slider",
-                        "masonry",
-                        "highlight",
-                        "coverflow",
-                        "collage",
-                        "list",
-                        "floating",
-                      ] as const
-                    ).map((layout) => {
-                      // Same labels as the feed builder: Basic/Pro on layouts above
-                      // the plan, "Coming soon" on unreleased ones. Neither can be
-                      // picked, except the layout the feed already uses.
-                      const current = feed.layout === layout;
-                      const soon = isComingSoon(layout) && !current;
-                      const needs = layoutPlan(layout);
-                      const needsLabel = needs === "pro" ? tPlans.badgePro : tPlans.badgeBasic;
-                      const locked = !soon && !canUseLayout(layout, plan);
-                      return (
-                      // Locked tiles: the radio is disabled, so the label takes the click
-                      // that opens the upgrade popup (keyboard users get the title hint).
-                      // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-                      <label
-                        key={layout}
-                        className={`${styles.layoutOption} ${soon || (locked && !current) ? styles.layoutOptionLocked : ""} ${locked && !current ? styles.layoutOptionUpgrade : ""}`}
-                        title={soon ? tLayouts.comingSoon : locked ? interpolate(tPlans.upgradeTo, { plan: needsLabel }) : undefined}
-                        onClick={
-                          locked && !current && needs !== "free"
-                            ? (event) => {
-                                event.preventDefault();
-                                setUpgrade({ layout: tLayouts[layout] ?? layout, plan: needs });
-                              }
-                            : undefined
-                        }
-                      >
-                        <input
-                          type="radio"
-                          name="layout"
-                          value={layout}
-                          defaultChecked={current}
-                          disabled={!current && (soon || locked)}
-                          // A click (or Space) on an available layout also opens its preview.
-                          onClick={() => setPreviewLayout(layout)}
-                        />
-                        {soon ? (
-                          <span className={styles.layoutSoonBadge}>{tLayouts.comingSoon}</span>
-                        ) : (
-                          locked && (
-                            <PlanBadge
-                              plan={needs}
-                              label={needsLabel}
-                              style={{ position: "absolute", top: -7, right: -5, zIndex: 2, boxShadow: "0 0 0 2px #fff" }}
-                            />
-                          )
-                        )}
-                        <span className={styles.layoutTile}>
-                          <span className={styles.layoutPreviewMini} aria-hidden="true">
-                            <LayoutPreview
-                              layout={layout}
-                              images={previewImages}
-                              height={64}
-                            />
-                          </span>
-                          <span>{tLayouts[layout]}</span>
-                        </span>
-                      </label>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-                <s-select
-                  label={t.postSpacingLabel}
-                  name="postSpacing"
-                  value={feed.postSpacing}
-                >
-                  <s-option value="none">{t.spacingNone}</s-option>
-                  <s-option value="small">{t.spacingSmall}</s-option>
-                  <s-option value="medium">{t.spacingMedium}</s-option>
-                  <s-option value="large">{t.spacingLarge}</s-option>
-                </s-select>
-                <s-select
-                  label={t.postSizeLabel}
-                  name="postSize"
-                  value={feed.postSize}
-                  disabled={!advancedAllowed || undefined}
-                  details={advancedAllowed ? undefined : t.advancedPlanDetail}
-                >
-                  <s-option value="small">{t.sizeSmall}</s-option>
-                  <s-option value="medium">{t.sizeMedium}</s-option>
-                  <s-option value="large">{t.sizeLarge}</s-option>
-                  <s-option value="xlarge">{t.sizeXLarge}</s-option>
-                </s-select>
-              </div>
-            </section>
-
-            <section
-              className={styles.settingsSection}
-              aria-labelledby="appearance-heading"
-            >
-              <h3 id="appearance-heading">{t.appearanceSectionHeading}</h3>
-              <div className={styles.fieldGrid}>
-                <s-select
-                  label={t.formatLabel}
-                  name="aspectRatio"
-                  value={feed.aspectRatio}
-                >
-                  <s-option value="1:1">1:1</s-option>
-                  <s-option value="3:4">3:4</s-option>
-                  <s-option value="4:5">4:5</s-option>
-                  <s-option value="9:16">9:16</s-option>
-                  <s-option value="1:2">1:2</s-option>
-                  <s-option value="1:3">1:3</s-option>
-                  <s-option value="1:4">1:4</s-option>
-                </s-select>
-                <s-select
-                  label={t.imageFitLabel}
-                  name="postFit"
-                  value={feed.postFit}
-                  disabled={!advancedAllowed || undefined}
-                  details={advancedAllowed ? undefined : t.advancedPlanDetail}
-                >
-                  <s-option value="cover">{t.fitCover}</s-option>
-                  <s-option value="contain">{t.fitContain}</s-option>
-                </s-select>
-                <s-select
-                  label={t.shapeLabel}
-                  name="postShape"
-                  value={postShape}
-                  onChange={(event) => setPostShape(event.currentTarget.value)}
-                  disabled={!advancedAllowed || undefined}
-                  details={advancedAllowed ? undefined : t.advancedPlanDetail}
-                >
-                  <s-option value="rectangle">{t.shapeRectangle}</s-option>
-                  <s-option value="circle">{t.shapeCircle}</s-option>
-                </s-select>
-                <div>
-                  {postShape === "circle" && (
-                    <input
-                      type="hidden"
-                      name="cornerRadius"
-                      value={cornerRadius}
-                    />
-                  )}
-                  <s-number-field
-                    label={t.cornerRadiusLabel}
-                    name="cornerRadius"
-                    value={cornerRadius}
-                    onChange={(event) =>
-                      setCornerRadius(event.currentTarget.value)
-                    }
-                    min={0}
-                    max={50}
-                    disabled={postShape === "circle"}
-                  />
-                </div>
-              </div>
-            </section>
-
-            <section
-              className={styles.settingsSection}
-              aria-labelledby="dimensions-heading"
-            >
-              <h3 id="dimensions-heading">{t.dimensionsSectionHeading}</h3>
-              <div className={styles.dimensions}>
-                <div className={styles.dimensionGroup}>
-                  <div className={styles.deviceLabel}>
-                    <s-icon type="desktop" size="small" />
-                    <span>{t.desktopLabel}</span>
-                  </div>
-                  <div className={styles.fieldGrid}>
-                    <s-number-field
-                      label={t.rowsLabel}
-                      name="rowsDesktop"
-                      defaultValue={String(feed.rowsDesktop)}
-                    />
-                    <s-number-field
-                      label={t.columnsLabel}
-                      name="colsDesktop"
-                      defaultValue={String(feed.colsDesktop)}
-                    />
-                  </div>
-                </div>
-                <div className={styles.dimensionGroup}>
-                  <div className={styles.deviceLabel}>
-                    <s-icon type="mobile" size="small" />
-                    <span>{t.mobileLabel}</span>
-                  </div>
-                  <div className={styles.fieldGrid}>
-                    <s-number-field
-                      label={t.rowsLabel}
-                      name="rowsMobile"
-                      defaultValue={String(feed.rowsMobile)}
-                    />
-                    <s-number-field
-                      label={t.columnsLabel}
-                      name="colsMobile"
-                      defaultValue={String(feed.colsMobile)}
-                    />
-                  </div>
-                </div>
-              </div>
-            </section>
-          </form>
-
-          <section className={styles.gallery} aria-labelledby="posts-heading">
-            <div className={styles.galleryHeader}>
-              <div>
-                <div className={styles.galleryTitle}>
-                  <h2 id="posts-heading">{t.postsHeading}</h2>
-                  <span className={styles.count}>{posts.length}</span>
-                </div>
-                <p>{t.postsSubtitle}</p>
-                <p className={styles.sharedNote}>{tEditor.sharedPostsNote}</p>
-              </div>
-              <span className={styles.gallerySource}>
-                <s-icon type="image" size="small" />
-                {t.instagramSourceLabel}
-              </span>
-            </div>
-            {posts.length > 0 ? (
-              <>
-                <div className={styles.galleryHint}>
-                  <s-icon type="drag-handle" size="small" />
-                  <span>{t.galleryHint}</span>
-                </div>
-
-                <div className={styles.filterTabs}>
-                  {(
-                    [
-                      ["all", interpolate(t.filterAll, { count: posts.length })],
-                      [
-                        "shown",
-                        interpolate(t.filterShown, {
-                          count: posts.filter((p) => !p.hidden).length,
-                        }),
-                      ],
-                      [
-                        "hidden",
-                        interpolate(t.filterHidden, {
-                          count: posts.filter((p) => p.hidden).length,
-                        }),
-                      ],
-                    ] as const
-                  ).map(([value, label]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      className={
-                        postFilter === value
-                          ? styles.filterTabActive
-                          : styles.filterTab
+            {feedMeta && (
+              <div className={styles.feedPicker}>
+                {feedOptions.length > 1 && (
+                  <label className={styles.feedPickerField}>
+                    <span>{t.chooseFeedLabel}</span>
+                    <select
+                      value={feedMeta.id}
+                      onChange={(event) =>
+                        navigate(`/app/main-feed?feed=${encodeURIComponent(event.currentTarget.value)}`)
                       }
-                      onClick={() => {
-                        setPostFilter(value);
-                        setPostPage(1);
-                      }}
                     >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                {selectedPostIds.size > 0 && (
-                  <div className={styles.bulkBar}>
-                    <span>
-                      {interpolate(t.selectedCount, { count: selectedPostIds.size })}
-                    </span>
-                    <button
-                      type="button"
-                      className={styles.bulkButton}
-                      onClick={() => applyBulkHide(false)}
-                    >
-                      {t.showSelected}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.bulkButton}
-                      onClick={() => applyBulkHide(true)}
-                    >
-                      {t.hideSelected}
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.bulkButton}
-                      onClick={() => setSelectedPostIds(new Set())}
-                    >
-                      {t.clearSelection}
-                    </button>
-                  </div>
+                      {feedOptions.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.name}
+                          {option.isDefault ? ` (${tEditor.defaultBadge})` : ""}
+                          {option.paused ? ` (${tEditor.pausedBadge})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 )}
-
-                <div className={styles.postGrid}>
-                  {visiblePosts.map((post, index) => {
-                    const mediaIcon =
-                      post.mediaType === "VIDEO"
-                        ? "video"
-                        : post.mediaType === "CAROUSEL_ALBUM"
-                          ? "images"
-                          : "image";
-                    const mediaLabel =
-                      post.mediaType === "VIDEO"
-                        ? t.reelLabel
-                        : post.mediaType === "CAROUSEL_ALBUM"
-                          ? t.carouselLabel
-                          : t.photoLabel;
-                    return (
-                      <div
-                        key={post.id}
-                        className={styles.postCard}
-                        draggable={postFetcher.state === "idle"}
-                        onDragStart={handleDragStart(post.id)}
-                        onDragEnd={() => {
-                          dragIdRef.current = null;
-                        }}
-                        onDragOver={handleDragOver}
-                        onDrop={handleDrop(post.id)}
-                      >
-                        <div className={styles.postImage}>
-                          <input
-                            type="checkbox"
-                            className={styles.postCheckbox}
-                            checked={selectedPostIds.has(post.id)}
-                            onChange={() => togglePostSelected(post.id)}
-                            aria-label={t.selectPostAria}
-                          />
-                          <img
-                            src={post.thumbnailUrl ?? post.mediaUrl}
-                            alt={post.caption || `${mediaLabel} ${index + 1}`}
-                            className={
-                              post.hidden ? styles.hiddenImage : undefined
-                            }
-                            loading="lazy"
-                            draggable={false}
-                            onError={(event) => {
-                              const img = event.currentTarget;
-                              img.onerror = null;
-                              const fallback =
-                                "data:image/svg+xml;utf8," +
-                                encodeURIComponent(
-                                  '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="300" viewBox="0 0 240 300"><rect width="240" height="300" fill="#f1f2f3"/><rect x="92" y="128" width="56" height="44" rx="4" fill="none" stroke="#b5b8bd" stroke-width="2"/><circle cx="107" cy="141" r="5" fill="#b5b8bd"/><path d="m93 164 18-15 14 11 12-10 10 12" fill="none" stroke="#b5b8bd" stroke-width="2"/></svg>',
-                                );
-                              if (img.src !== fallback) img.src = fallback;
-                            }}
-                          />
-                          <span
-                            className={styles.mediaBadge}
-                            aria-label={mediaLabel}
-                          >
-                            <s-icon type={mediaIcon} size="small" />
-                          </span>
-                          <div className={styles.postBadges}>
-                            {post.pinned && (
-                              <span className={styles.pinnedBadge}>{t.pinnedBadge}</span>
-                            )}
-                            {post.hidden && (
-                              <span className={styles.hiddenBadge}>{t.hiddenBadge}</span>
-                            )}
-                          </div>
-                        </div>
-                        <div className={styles.postToolbar}>
-                          <span className={styles.postType}>
-                            <s-icon type="drag-handle" size="small" />
-                            {mediaLabel}
-                          </span>
-                          <div className={styles.postActions}>
-                            <button
-                              type="button"
-                              className={
-                                post.pinned
-                                  ? styles.activeAction
-                                  : styles.postAction
-                              }
-                              aria-label={
-                                post.pinned ? t.unpinPost : t.pinPost
-                              }
-                              aria-pressed={post.pinned}
-                              title={post.pinned ? t.unpinPost : t.pinPost}
-                              disabled={postFetcher.state !== "idle"}
-                              onClick={() =>
-                                togglePostPin(post.id, post.pinned)
-                              }
-                            >
-                              <s-icon
-                                type={post.pinned ? "star-filled" : "star"}
-                                size="small"
-                              />
-                            </button>
-                            <button
-                              type="button"
-                              className={
-                                post.hidden
-                                  ? styles.activeAction
-                                  : styles.postAction
-                              }
-                              aria-label={
-                                post.hidden ? t.unhidePost : t.hidePost
-                              }
-                              aria-pressed={post.hidden}
-                              title={post.hidden ? t.unhidePost : t.hidePost}
-                              disabled={postFetcher.state !== "idle"}
-                              onClick={() =>
-                                togglePostHide(post.id, post.hidden)
-                              }
-                            >
-                              <s-icon
-                                type={
-                                  post.hidden ? "eye-check-mark" : "eye-first"
-                                }
-                                size="small"
-                              />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className={styles.productSection}>
-                          <ProductTagger
-                            tags={post.productTags}
-                            open={taggingId === post.id}
-                            onToggleOpen={() =>
-                              setTaggingId(
-                                taggingId === post.id ? null : post.id,
-                              )
-                            }
-                            onTag={(product) => tagProduct(post.id, product)}
-                            onTagCollection={(collection) =>
-                              tagCollection(post.id, collection)
-                            }
-                            onUntag={untagProduct}
-                            disabled={!canTagProducts}
-                            t={tProduct}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {pageCount > 1 && (
-                  <nav className={styles.pagination} aria-label={t.paginationLabel}>
-                    <button
-                      type="button"
-                      className={styles.pageButton}
-                      disabled={currentPage <= 1}
-                      onClick={() => setPostPage(currentPage - 1)}
-                      aria-label={t.previousPage}
-                    >
-                      <s-icon type="chevron-left" size="small" />
-                    </button>
-                    {Array.from({ length: pageCount }, (_, i) => i + 1).map((page) => (
-                      <button
-                        key={page}
-                        type="button"
-                        className={page === currentPage ? styles.pageButtonActive : styles.pageButton}
-                        aria-current={page === currentPage ? "page" : undefined}
-                        onClick={() => setPostPage(page)}
-                      >
-                        {page}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      className={styles.pageButton}
-                      disabled={currentPage >= pageCount}
-                      onClick={() => setPostPage(currentPage + 1)}
-                      aria-label={t.nextPage}
-                    >
-                      <s-icon type="chevron-right" size="small" />
-                    </button>
-                  </nav>
-                )}
-              </>
-            ) : (
-              <div className={styles.emptyState}>
-                <div className={styles.emptyIllustration} aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                  <span />
-                  <div>
-                    <s-icon type="image" />
-                  </div>
-                </div>
-                <h3>
-                  {instagram.connected
-                    ? t.emptyConnectedHeading
-                    : t.emptyDisconnectedHeading}
-                </h3>
-                <p>
-                  {instagram.connected
-                    ? t.emptyConnectedBody
-                    : t.emptyDisconnectedBody}
-                </p>
+                <button
+                  type="button"
+                  className={styles.editFeedButton}
+                  onClick={() => navigate(`/app/feeds/${feedMeta.id}`)}
+                >
+                  <s-icon type="edit" size="small" />
+                  {feedOptions.length > 1
+                    ? interpolate(t.editThisFeedButton, { name: feedMeta.name })
+                    : t.editFeedButton}
+                </button>
               </div>
             )}
-          </section>
-        </div>
+          </div>
+          {previewMedia.length > 0 ? (
+            <>
+              <div className={styles.overviewGrid}>
+                {previewMedia.slice(0, OVERVIEW_POSTS).map((post, index) => (
+                  <div key={post.key} className={styles.overviewTile}>
+                    {post.thumb ? (
+                      <img src={post.thumb} alt={post.caption || `${t.photoLabel} ${index + 1}`} loading="lazy" />
+                    ) : (
+                      <span className={styles.overviewTileEmpty}>
+                        <s-icon type="video" />
+                      </span>
+                    )}
+                    {post.isVideo && (
+                      <span className={styles.mediaBadge} aria-label={t.reelLabel}>
+                        <s-icon type="video" size="small" />
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {previewMedia.length > OVERVIEW_POSTS && (
+                <p className={styles.overviewMore}>
+                  {interpolate(t.yourPostsMore, { count: previewMedia.length - OVERVIEW_POSTS })}
+                </p>
+              )}
+            </>
+          ) : (
+            <div className={styles.emptyState}>
+              <div className={styles.emptyIllustration} aria-hidden="true">
+                <span />
+                <span />
+                <span />
+                <span />
+                <div>
+                  <s-icon type="image" />
+                </div>
+              </div>
+              <h3>
+                {instagram.connected ? t.emptyConnectedHeading : t.emptyDisconnectedHeading}
+              </h3>
+              <p>
+                {instagram.connected ? t.emptyConnectedBody : t.emptyDisconnectedBody}
+              </p>
+            </div>
+          )}
+        </section>
       </div>
       <PageFooter text={tc.footerRights} />
     </s-page>

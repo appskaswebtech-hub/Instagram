@@ -4,15 +4,22 @@ import { useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
 import { authenticate } from "../shopify.server";
 import { getFeed, saveFeedDesignSettings } from "../feed.server";
+import { saveStorefrontSettings } from "../storefront-settings.server";
 import { resolveLocale, getDictionary } from "../i18n/resolve.server";
 import { SUPPORTED_LOCALES } from "../i18n/locales";
+import { normalizeMediaSource } from "../media-source";
+import prisma from "../db.server";
 import PageFooter from "../components/PageFooter";
 import styles from "../styles/settings.module.css";
 import settingsStyles from "../styles/settings.module.css?inline";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const feed = await getFeed(session.shop);
+  const [feed, customCount, instagramCount] = await Promise.all([
+    getFeed(session.shop),
+    prisma.customMedia.count({ where: { shop: session.shop, hidden: false } }),
+    prisma.instagramPost.count({ where: { shop: session.shop, hidden: false } }),
+  ]);
   const locale = await resolveLocale(session.shop, request);
   const t = getDictionary(locale, "settings");
   const tc = getDictionary(locale, "common");
@@ -27,12 +34,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       autoShowNewPosts: feed?.autoShowNewPosts ?? true,
       directInstagramRedirect: feed?.onPostClick === "redirect",
       language: feed?.language ?? "auto",
+      mediaSource: normalizeMediaSource(feed?.mediaSource),
     },
+    // For the "Show in your storefront" hint.
+    hasCustomMedia: customCount > 0,
+    hasInstagramPosts: instagramCount > 0,
   };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { session } = await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
   const formData = await request.formData();
   const language = String(formData.get("language") ?? "auto");
 
@@ -47,6 +58,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       language === "auto" || (SUPPORTED_LOCALES as readonly string[]).includes(language)
         ? language
         : "auto",
+    mediaSource: normalizeMediaSource(formData.get("mediaSource")),
+  });
+
+  // The theme block reads this before the feed loads (see storefront-settings.server).
+  await saveStorefrontSettings(admin.graphql, {
+    loadingAnimation: formData.get("showLoadingAnimation") === "true",
   });
 
   return { saved: true };
@@ -108,7 +125,7 @@ function SettingRow({
 }
 
 export default function Settings() {
-  const { settings, t, tc } = useLoaderData<typeof loader>();
+  const { settings, hasCustomMedia, hasInstagramPosts, t, tc } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const shopify = useAppBridge();
 
@@ -118,7 +135,8 @@ export default function Settings() {
     }
   }, [fetcher.data, shopify, t.toastSaved]);
 
-  const toggle = (name: string, currentValue: boolean) => {
+  // Every save sends all settings (they're stored together).
+  const submit = (change: Record<string, string>) =>
     fetcher.submit(
       {
         showLoadingAnimation: String(settings.showLoadingAnimation),
@@ -127,25 +145,21 @@ export default function Settings() {
         autoShowNewPosts: String(settings.autoShowNewPosts),
         directInstagramRedirect: String(settings.directInstagramRedirect),
         language: settings.language,
-        [name]: String(!currentValue),
+        mediaSource: settings.mediaSource,
+        ...change,
       },
       { method: "POST" },
     );
-  };
+  const toggle = (name: string, currentValue: boolean) => submit({ [name]: String(!currentValue) });
+  const changeLanguage = (language: string) => submit({ language });
 
-  const changeLanguage = (language: string) => {
-    fetcher.submit(
-      {
-        showLoadingAnimation: String(settings.showLoadingAnimation),
-        linkToOriginalPost: String(settings.linkToOriginalPost),
-        showSliderPreviews: String(settings.showSliderPreviews),
-        autoShowNewPosts: String(settings.autoShowNewPosts),
-        directInstagramRedirect: String(settings.directInstagramRedirect),
-        language,
-      },
-      { method: "POST" },
-    );
-  };
+  // Hint under "Show in your storefront", for what the shop has.
+  const sourceHint =
+    hasCustomMedia && hasInstagramPosts
+      ? t.sourceHintBoth
+      : hasCustomMedia
+        ? t.sourceHintCustomOnly
+        : t.sourceHintInstagramOnly;
 
   return (
     <s-page heading={t.pageTitle} inlineSize="large">
@@ -174,6 +188,45 @@ export default function Settings() {
         </header>
 
         <div className={styles.panel}>
+          <div className={styles.row} id="storefront-media">
+            <div className={styles.rowInfo}>
+              <div className={styles.rowIcon} aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                  <circle cx="9" cy="9" r="2"></circle>
+                  <path d="m21 15-5-5L5 21"></path>
+                </svg>
+              </div>
+              <div className={styles.rowCopy}>
+                <h2>{t.sourceHeading}</h2>
+                <p>
+                  <strong>{t.sourceLabel}</strong>
+                </p>
+                <p>{t.sourceDetails}</p>
+                <p className={styles.sourceHint}>{sourceHint}</p>
+              </div>
+            </div>
+            <s-select
+              label={t.sourceLabel}
+              labelAccessibilityVisibility="exclusive"
+              value={settings.mediaSource}
+              onChange={(event) => submit({ mediaSource: event.currentTarget.value })}
+            >
+              <s-option value="both">{t.sourceBoth}</s-option>
+              <s-option value="instagram">{t.sourceInstagram}</s-option>
+              <s-option value="custom">{t.sourceCustom}</s-option>
+            </s-select>
+          </div>
+
           <SettingRow
             iconPath="M12 2a10 10 0 1 0 10 10M12 6v6l4 2"
             heading={t.loadingHeading}
@@ -183,7 +236,6 @@ export default function Settings() {
             onChange={() =>
               toggle("showLoadingAnimation", settings.showLoadingAnimation)
             }
-            comingSoon={t.comingSoon}
           />
 
           <SettingRow

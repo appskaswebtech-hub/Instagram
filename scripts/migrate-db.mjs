@@ -134,6 +134,17 @@ async function main() {
     ["Feed", "overlayLogo", "BOOLEAN NOT NULL DEFAULT true"],
     ["Feed", "overlayContent", "BOOLEAN NOT NULL DEFAULT false"],
     ["Feed", "customCss", "TEXT NULL"],
+    // Per-feed order of Instagram posts (JSON array of post ids; NULL = the
+    // shared order). Added for "each feed has its own order".
+    ["Feed", "postOrder", "TEXT NULL"],
+    // Phones' own drag order (feed editor, Mobile tab); NULL = postOrder.
+    ["Feed", "mobilePostOrder", "TEXT NULL"],
+    // "Show in your storefront" (Settings, shop-wide): both, instagram, custom.
+    ["Feed", "mediaSource", "VARCHAR(191) NOT NULL DEFAULT 'both'"],
+    // "instagram" (normal feed) or "media" (Media gallery: custom media only).
+    ["Feed", "kind", "VARCHAR(191) NOT NULL DEFAULT 'instagram'"],
+    // "Sort posts" (feed editor, desktop; phones keep theirs in mobileSettings).
+    ["Feed", "sortOrder", "VARCHAR(191) NOT NULL DEFAULT 'custom'"],
     ["InstagramPost", "likeCount", "INTEGER NULL"],
     ["InstagramPost", "commentsCount", "INTEGER NULL"],
   ];
@@ -218,9 +229,10 @@ async function main() {
          JOIN (
            SELECT shop, MIN(createdAt) AS firstCreated
            FROM \`Feed\`
+           WHERE kind <> 'media'
            GROUP BY shop
            HAVING SUM(isDefault) = 0
-         ) d ON d.shop = f.shop AND d.firstCreated = f.createdAt
+         ) d ON d.shop = f.shop AND d.firstCreated = f.createdAt AND f.kind <> 'media'
        SET f.isDefault = true`,
     );
   }

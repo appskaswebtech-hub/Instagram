@@ -27,7 +27,12 @@
   {%- if margin_style != blank %} style="{{ margin_style }}"{% endif %}
   {{ block.shopify_attributes }}
 >
-  <p>Loading Instagram posts…</p>
+  {%- comment -%} App Settings > Loading behavior: placeholder until the feed loads. {%- endcomment -%}
+  {%- if app.metafields.instagallery.loading_animation.value == true -%}
+    <div class="instafeed-skeleton" role="status" aria-label="Loading Instagram posts">
+      {%- for i in (1..8) -%}<span class="instafeed-skeleton-tile"></span>{%- endfor -%}
+    </div>
+  {%- endif -%}
 </div>
 
 {%- assign instafeed_root_id = 'instafeed-' | append: block.id -%}

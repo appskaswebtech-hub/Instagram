@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { redirect } from "react-router";
 import { completeInstagramConnection, syncInstagramPosts } from "../instagram.server";
+import { ensureDefaultFeed } from "../feed.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
@@ -30,6 +31,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   } catch (error) {
     console.error("syncInstagramPosts failed:", error);
     throw error;
+  }
+
+  // First connection: create the default feed so the posts show right away.
+  try {
+    await ensureDefaultFeed(shop);
+  } catch (error) {
+    console.error("ensureDefaultFeed failed:", error);
   }
 
   return redirect(`/app/main-feed?shop=${encodeURIComponent(shop)}&instagram=connected`);

@@ -893,10 +893,15 @@
   font-weight: 600;
   cursor: pointer;
 }
-.filterTabActive {
-  border-color: #9654c9;
-  background: linear-gradient(115deg, #793bb4, #b92c81 65%, #c43c61);
-  color: #fff;
+.filterTab:hover {
+  border-color: #d9c2f0;
+  color: #6b2fa6;
+}
+.filterTabActive,
+.filterTabActive:hover {
+  border-color: #d9c2f0;
+  background: #f0e4fc;
+  color: #6b2fa6;
 }
 .bulkBar {
   display: flex;
@@ -1204,4 +1209,108 @@
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
+}
+
+/* "Your posts": read-only overview (editing happens in the feed editor). */
+.postsOverview {
+  margin-top: 4px;
+}
+.editFeedButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(115deg, #793bb4, #b92c81 65%, #c43c61);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 3px 10px #962fbf2e;
+}
+.editFeedButton:hover {
+  filter: brightness(1.06);
+}
+.overviewGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  padding: 20px 24px 8px;
+}
+.overviewTile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #f4f4f6;
+}
+.overviewTile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.overviewTileEmpty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: #9b9ca3;
+}
+.overviewMore {
+  margin: 4px 24px 0 !important;
+  color: var(--muted);
+  font-size: 12px;
+}
+.postsOverview > :last-child {
+  padding-bottom: 20px;
+}
+@media (max-width: 989px) {
+  .overviewGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 599px) {
+  .overviewGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-inline: 16px;
+  }
+  .galleryHeader {
+    flex-wrap: wrap;
+  }
+}
+.feedPicker {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.feedPickerField {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5c4a6b;
+}
+.feedPickerField select {
+  min-width: 200px;
+  max-width: 280px;
+  padding: 8px 32px 8px 12px;
+  border: 1px solid #d9c2f0;
+  border-radius: 999px;
+  background: #fff
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 20 20'><path d='m6 8 4 4 4-4' fill='none' stroke='%236b2fa6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>")
+    no-repeat right 12px center;
+  appearance: none;
+  color: #3d2a4d;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.feedPickerField select:focus {
+  outline: 2px solid #b98ae0;
+  outline-offset: 1px;
 }

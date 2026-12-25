@@ -6,7 +6,9 @@ import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import {
   getFeedById,
+  listFeeds,
   saveFeedBuilder,
+  saveFeedPostOrder,
   setDefaultFeed,
   type FeedBuilderInput,
 } from "../feed.server";
@@ -40,6 +42,8 @@ import {
 } from "../product-tags.server";
 import { resolveMediaUrl } from "../uploads.server";
 import { getYouTubeThumbnailUrl } from "../youtube";
+import { SORT_ORDERS, sortByFeedOrder, sortPostsBy } from "../feed-order";
+import { instagramFeedSource } from "../media-source";
 import { getDictionary, resolveLocale } from "../i18n/resolve.server";
 import { interpolate } from "../i18n/format";
 import FeedPreview, { postGapPx, postsNeeded, type Device, type PreviewPost } from "../components/FeedPreview";
@@ -96,6 +100,13 @@ const RATIOS: { value: string; key: string }[] = [
 ];
 
 type Step = "media" | "setup" | "publish";
+
+// Names the app itself gives feeds (feed.server: ensureDefaultFeed,
+// saveFeed); they follow the layout like "Grid feed".
+const APP_DEFAULT_FEED_NAMES = new Set(["Main feed"]);
+
+// Layouts the Media gallery doesn't offer (they need Instagram data).
+const MEDIA_HIDDEN_LAYOUTS = new Set(["stories"]);
 
 type BuilderSettings = FeedEditorInput & Pick<
   FeedBuilderInput,
@@ -199,6 +210,7 @@ function toSettings(feed: StoredFeed): BuilderSettings {
     overlayLogo: feed.overlayLogo,
     overlayContent: feed.overlayContent,
     customCss: feed.customCss ?? "",
+    sortOrder: feed.sortOrder ?? "custom",
   };
 }
 
@@ -244,9 +256,21 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       pinned: item.pinned,
       likeCount: null as number | null,
       commentsCount: null as number | null,
+      time: item.createdAt.getTime(),
     };
   });
-  const instagram = [...igPosts].sort(byPinnedThenPosition).map((post) => ({
+  // The Media gallery (own editor, from the Media library) shows only the
+  // custom media, in its own drag order.
+  const isMediaGallery = feed.kind === "media";
+  // This feed's own drag order (computers), else the shared one; phones
+  // have their own (mobileOrder) once dragged on the Mobile tab.
+  const igSorted = isMediaGallery ? [] : [...igPosts].sort(byPinnedThenPosition);
+  const customKey = (item: (typeof custom)[number]) => item.key;
+  const mobileOrder = isMediaGallery
+    ? sortByFeedOrder(custom, feed.mobilePostOrder ?? feed.postOrder, customKey).map((item) => item.key)
+    : sortByFeedOrder(igSorted, feed.mobilePostOrder ?? feed.postOrder).map((post) => post.id);
+  const orderedCustom = isMediaGallery ? sortByFeedOrder(custom, feed.postOrder, customKey) : custom;
+  const instagram = sortByFeedOrder(igSorted, feed.postOrder).map((post) => ({
     key: post.id,
     kind: "instagram" as const,
     id: post.id,
@@ -261,8 +285,9 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     pinned: post.pinned,
     likeCount: post.likeCount,
     commentsCount: post.commentsCount,
+    time: new Date(post.timestamp).getTime(),
   }));
-  const media = [...custom, ...instagram].sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  const media = [...orderedCustom, ...instagram].sort((a, b) => Number(b.pinned) - Number(a.pinned));
   const tags = await getProductTagsForPosts(shop, media.map((item) => item.key));
 
   // Profile shown by the preview's header, like the storefront.
@@ -293,6 +318,14 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     postLimit: getPostLimitForPlan(planHandle),
     plan: normalizePlan(planHandle),
     media: media.map((item) => ({ ...item, productTags: tags.get(item.key) ?? [] })),
+    mobileOrder,
+    isMediaGallery,
+    // "Show in your storefront" (Settings): the preview shows the same posts.
+    // Names of the shop's other feeds (a layout switch renames
+    // "Slider feed" to "Grid feed", "Grid feed 2"... without clashing).
+    otherFeedNames: (await listFeeds(shop)).filter((item) => item.id !== feed.id).map((item) => item.name),
+    mediaSource: feed.mediaSource,
+    hasCustomMedia: customMedia.some((item) => !item.hidden),
     addBlockUrl: `${editorBase}?${new URLSearchParams({
       template: "index",
       addAppBlockId: `${apiKey}/${THEME_APP_BLOCK_HANDLE}`,
@@ -358,6 +391,28 @@ export const action = async ({ request, params }: ActionFunctionArgs) => {
       // Advanced settings are Basic+: on Free their stored values are kept.
       const saved = await saveFeedBuilder(shop, feedId, payload, canUseAdvancedSettings(plan) ? [] : ADVANCED_KEYS);
       if (!saved) throw new Response("Feed not found", { status: 404 });
+      return { intent, ok: true as const };
+    }
+    case "reorder": {
+      // This feed's own order of Instagram posts (same as Main feed's drag
+      // and drop). Only ids of this shop's posts are kept.
+      const ids = str("order").split(",").filter(Boolean);
+      // "both": the Mobile tab with "Use these mobile settings on desktop too".
+      const orderDevices: ("mobile" | "desktop")[] =
+        str("device") === "both" ? ["mobile", "desktop"] : [str("device") === "mobile" ? "mobile" : "desktop"];
+      const customIds = ids.filter((id) => id.startsWith("custom-")).map((id) => id.slice("custom-".length));
+      const [own, ownCustom] = await Promise.all([
+        prisma.instagramPost.findMany({ where: { shop, id: { in: ids } }, select: { id: true } }),
+        // Media gallery: its custom media ("custom-<id>").
+        prisma.customMedia.findMany({ where: { shop, id: { in: customIds } }, select: { id: true } }),
+      ]);
+      const ownIds = new Set([
+        ...own.map((post) => post.id),
+        ...ownCustom.map((item) => `custom-${item.id}`),
+      ]);
+      for (const orderDevice of orderDevices) {
+        await saveFeedPostOrder(shop, feedId, ids.filter((id) => ownIds.has(id)), orderDevice);
+      }
       return { intent, ok: true as const };
     }
     case "setDefault":
@@ -649,11 +704,40 @@ export default function FeedBuilder() {
     }
     applyLayout(layout);
   };
+  // Layout name ("Grid") inside the auto name "{layout} feed", with an
+  // optional " 2", " 3"... suffix. Names typed by the merchant don't match.
+  const autoNameMatch = (name: string) => {
+    // "Main feed": the name the app gives the feed it creates on its own
+    // (first feed, after connecting Instagram) - automatic too.
+    if (APP_DEFAULT_FEED_NAMES.has(name)) return true;
+    for (const key of LAYOUTS) {
+      const base = interpolate(tl.newFeedName, { layout: tl[key] ?? key });
+      if (name === base) return true;
+      if (name.startsWith(`${base} `) && /^\d+$/.test(name.slice(base.length + 1))) return true;
+    }
+    return false;
+  };
+  const autoNameFor = (layout: string) => {
+    const base = interpolate(tl.newFeedName, { layout: tl[layout] ?? layout });
+    const taken = new Set(data.otherFeedNames);
+    let name = base;
+    for (let n = 2; taken.has(name); n++) name = `${base} ${n}`;
+    return name;
+  };
   const applyLayout = (layout: string) =>
     setSettings((prev) => {
       if (prev.layout === layout) return prev;
       const next = { ...prev, layout };
+      // The feed's name follows the layout while it's the automatic one.
+      if (autoNameMatch(prev.name)) next.name = autoNameFor(layout);
       if (layout === "floating") return next;
+      if (isMedia) {
+        // Media gallery: no Instagram profile row, the title instead.
+        next.showProfile = false;
+        next.showTitle = true;
+        if (!next.title.trim()) next.title = tl.defaultTitle;
+        return next;
+      }
       if (layout === "collage") {
         // Collage shows both: the profile row and a light "Follow us" title.
         next.showProfile = true;
@@ -666,6 +750,8 @@ export default function FeedBuilder() {
       } else {
         next.showProfile = false;
         next.showTitle = true;
+        // Title layouts start with "Follow us on Instagram", like a new feed.
+        if (!next.title.trim()) next.title = tl.defaultTitle;
       }
       return next;
     });
@@ -673,7 +759,7 @@ export default function FeedBuilder() {
   const leave = () => {
     if (dirty && !window.confirm(t.unsavedLeave)) return;
     setBoth(baseline);
-    navigate("/app/feeds");
+    navigate(isMedia ? "/app/custom-media" : "/app/feeds");
   };
 
   const copyId = async () => {
@@ -687,6 +773,67 @@ export default function FeedBuilder() {
 
   const submitMedia = (fields: Record<string, string>) =>
     mediaFetcher.submit(fields, { method: "POST" });
+
+  const isMedia = data.isMediaGallery;
+  const orderKind = isMedia ? "custom" : "instagram";
+  // Custom order (drag and drop): the Instagram posts' order shown right
+  // away while it saves; cleared when the saved data comes back.
+  // Each device has its own drag order.
+  const [orderOverride, setOrderOverride] = useState<Partial<Record<Device, string[]>>>({});
+  const dragKeyRef = useRef<string | null>(null);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [dropKey, setDropKey] = useState<string | null>(null);
+  useEffect(() => setOrderOverride({}), [media, data.mobileOrder]);
+  const orderedMedia = useMemo(() => {
+    const keys = orderOverride[device] ?? (device === "mobile" ? data.mobileOrder : null);
+    if (!keys) return media;
+    const byKey = new Map(media.map((item) => [item.key, item]));
+    // The dragged kind: Instagram posts, or the Media gallery's custom media.
+    const fixed = media.filter((item) => item.kind !== orderKind);
+    const ordered = keys
+      .map((key) => byKey.get(key))
+      .filter((item): item is (typeof media)[number] => Boolean(item));
+    return [...fixed, ...ordered].sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  }, [media, orderOverride, device, data.mobileOrder, orderKind]);
+  const instagramOrder = orderedMedia.filter((item) => item.kind === orderKind);
+  const orderablePosts = instagramOrder.filter((item) => !item.hidden);
+
+  // Moves a post to another post's place; pinned posts always stay first.
+  const movePost = (movedKey: string, targetKey: string) => {
+    if (movedKey === targetKey) return;
+    const next = [...instagramOrder];
+    const from = next.findIndex((item) => item.key === movedKey);
+    const to = next.findIndex((item) => item.key === targetKey);
+    if (from === -1 || to === -1) return;
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    const sorted = [...next.filter((item) => item.pinned), ...next.filter((item) => !item.pinned)];
+    if (sorted.every((item, i) => item.key === instagramOrder[i]?.key)) {
+      shopify.toast.show(t.pinnedStayFirst);
+      return;
+    }
+    const keys = sorted.map((item) => item.key);
+    // Mobile settings mirrored on desktop: computers get the same order.
+    const mirrored = device === "mobile" && mirrorMobile;
+    setOrderOverride((prev) => (mirrored ? { mobile: keys, desktop: keys } : { ...prev, [device]: keys }));
+    submitMedia({ intent: "reorder", order: keys.join(","), device: mirrored ? "both" : device });
+  };
+  const movePostBy = (key: string, direction: -1 | 1) => {
+    const index = orderablePosts.findIndex((item) => item.key === key);
+    const neighbor = orderablePosts[index + direction];
+    if (index !== -1 && neighbor) movePost(key, neighbor.key);
+  };
+  const endDrag = () => {
+    dragKeyRef.current = null;
+    setDragKey(null);
+    setDropKey(null);
+  };
+
+  useEffect(() => {
+    if (mediaFetcher.state === "idle" && mediaFetcher.data?.intent === "reorder") {
+      shopify.toast.show(t.orderSaved);
+    }
+  }, [mediaFetcher.state, mediaFetcher.data, shopify, t.orderSaved]);
 
   const tagProduct = (postKey: string, product: ProductSearchResult) =>
     submitMedia({
@@ -711,8 +858,20 @@ export default function FeedBuilder() {
     });
 
   // Posts the storefront would show: visible media, capped by the plan.
-  const previewPosts: PreviewPost[] = media
-    .filter((item) => !item.hidden)
+  // Sorted by this device's "Sort posts", like the storefront.
+  const visibleMedia = orderedMedia.filter((item) => !item.hidden);
+  const source = isMedia
+    ? { custom: true, instagram: false }
+    : instagramFeedSource(
+        data.mediaSource,
+        visibleMedia.some((item) => item.kind === "custom"),
+        visibleMedia.some((item) => item.kind === "instagram"),
+      );
+  const previewPosts: PreviewPost[] = sortPostsBy(
+    visibleMedia.filter((item) => (item.kind === "custom" ? source.custom : source.instagram)),
+    settings.sortOrder,
+    (item) => ({ time: item.time, likes: item.likeCount, comments: item.commentsCount }),
+  )
     .slice(0, data.postLimit)
     .map((item) => ({
       key: item.key,
@@ -791,8 +950,9 @@ export default function FeedBuilder() {
 
   const goNext = () => {
     if (step === "publish") {
-      if (dirty) save(() => navigate("/app/feeds"));
-      else navigate("/app/feeds");
+      const done = isMedia ? "/app/custom-media" : "/app/feeds";
+      if (dirty) save(() => navigate(done));
+      else navigate(done);
       return;
     }
     const next = steps[stepIndex + 1][0];
@@ -854,7 +1014,7 @@ export default function FeedBuilder() {
                   <div className={styles.emptyMedia} style={{ marginTop: 16 }}>
                     <p>{t.mediaEmpty}</p>
                     <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
-                      {!data.instagramConnected && (
+                      {!data.instagramConnected && !isMedia && (
                         <a className={styles.primaryButton} href={`/instagram/connect?shop=${encodeURIComponent(data.shop)}`} target="_top">
                           {t.connectInstagram}
                         </a>
@@ -944,6 +1104,16 @@ export default function FeedBuilder() {
                   <DeviceToggle />
                   <span className={styles.help}>{device === "mobile" ? t.editingMobile : t.editingDesktop}</span>
                 </div>
+                {!isMedia && data.mediaSource === "custom" && data.hasCustomMedia && (
+                  <div className={styles.sourceNotice} role="note">
+                    <strong>{t.customOnlyNoticeTitle}</strong>
+                    <span>{t.customOnlyNoticeBody}</span>
+                    <span className={styles.sourceNoticeLinks}>
+                      <button type="button" onClick={() => navigate("/app/settings")}>{t.customOnlyNoticeSettings}</button>
+                      <button type="button" onClick={() => navigate("/app/media-gallery")}>{t.customOnlyNoticeGallery}</button>
+                    </span>
+                  </div>
+                )}
                 {device === "mobile" && (
                   <label className={styles.checkbox} style={{ marginTop: 12 }}>
                     <input
@@ -994,7 +1164,9 @@ export default function FeedBuilder() {
                     <span className={styles.label}>{t.moreLayouts}</span>
                     <div className={styles.layoutStrip}>
                       {/* Coming-soon layouts last, after the Pro ones. */}
-                      {[...LAYOUTS.filter((l) => !isComingSoon(l)), ...LAYOUTS.filter(isComingSoon)].map((layout) => {
+                      {[...LAYOUTS.filter((l) => !isComingSoon(l)), ...LAYOUTS.filter(isComingSoon)]
+                        .filter((layout) => !(isMedia && MEDIA_HIDDEN_LAYOUTS.has(layout)))
+                        .map((layout) => {
                         // Not launched yet: labelled and not selectable (a feed that
                         // already uses it keeps it).
                         const soon = isComingSoon(layout) && settings.layout !== layout;
@@ -1028,6 +1200,107 @@ export default function FeedBuilder() {
                           </button>
                         );
                       })}
+                    </div>
+
+                    <div className={styles.subsection}>
+                      <h4 className={styles.subheading}>{t.sortHeading}</h4>
+                      <div className={styles.field}>
+                        <label className={styles.label} htmlFor="sort-order">
+                          {device === "mobile" ? t.sortLabelMobile : t.sortLabelDesktop}
+                        </label>
+                        <select
+                          id="sort-order"
+                          className={styles.select}
+                          value={settings.sortOrder}
+                          onChange={(event) => update("sortOrder", event.currentTarget.value)}
+                        >
+                          {SORT_ORDERS.filter(
+                            (value) => !(isMedia && (value === "most_liked" || value === "most_commented")),
+                          ).map((value) => (
+                            <option key={value} value={value}>
+                              {t[`sort_${value}`]}
+                            </option>
+                          ))}
+                        </select>
+                        <span className={styles.help}>
+                          {settings.sortOrder === "custom" ? t.sortHelpCustom : t.sortHelp}
+                        </span>
+                      </div>
+
+                      {settings.sortOrder === "custom" && (
+                        <div className={styles.dragOrder}>
+                          <div className={styles.dragOrderHead}>
+                            <strong>{device === "mobile" ? t.dragOrderHeadingMobile : t.dragOrderHeadingDesktop}</strong>
+                            <span>{t.dragOrderHelp}</span>
+                          </div>
+                          {orderablePosts.length === 0 ? (
+                            <p className={styles.help}>{isMedia ? t.mediaDragEmpty : t.dragOrderEmpty}</p>
+                          ) : (
+                            <div className={styles.dragOrderGrid}>
+                              {orderablePosts.map((item, index) => (
+                                <div
+                                  key={item.key}
+                                  className={[
+                                    styles.dragTile,
+                                    dragKey === item.key ? styles.dragTileDragging : "",
+                                    dropKey === item.key && dragKey !== item.key ? styles.dragTileTarget : "",
+                                  ].join(" ")}
+                                  draggable={mediaFetcher.state === "idle"}
+                                  onDragStart={(event) => {
+                                    dragKeyRef.current = item.key;
+                                    setDragKey(item.key);
+                                    event.dataTransfer.setData("text/plain", item.key);
+                                    event.dataTransfer.effectAllowed = "move";
+                                  }}
+                                  onDragOver={(event) => {
+                                    event.preventDefault();
+                                    if (dragKeyRef.current && dropKey !== item.key) setDropKey(item.key);
+                                  }}
+                                  onDragEnd={endDrag}
+                                  onDrop={(event) => {
+                                    event.preventDefault();
+                                    const moved = dragKeyRef.current;
+                                    endDrag();
+                                    if (moved) movePost(moved, item.key);
+                                  }}
+                                >
+                                  <div className={styles.dragThumb}>
+                                    {item.thumb ? (
+                                      <img src={item.thumb} alt={item.caption ?? ""} draggable={false} loading="lazy" />
+                                    ) : (
+                                      <span className={styles.dragThumbEmpty} />
+                                    )}
+                                    <span className={styles.dragNumber}>{index + 1}</span>
+                                    {item.pinned && (
+                                      <span className={styles.dragPinned} title={t.pinnedLabel}>★</span>
+                                    )}
+                                  </div>
+                                  <div className={styles.dragArrows}>
+                                    <button
+                                      type="button"
+                                      aria-label={t.moveEarlier}
+                                      title={t.moveEarlier}
+                                      disabled={mediaFetcher.state !== "idle" || index === 0}
+                                      onClick={() => movePostBy(item.key, -1)}
+                                    >
+                                      ‹
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label={t.moveLater}
+                                      title={t.moveLater}
+                                      disabled={mediaFetcher.state !== "idle" || index === orderablePosts.length - 1}
+                                      onClick={() => movePostBy(item.key, 1)}
+                                    >
+                                      ›
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {settings.layout !== "masonry" && settings.postShape !== "circle" && (
@@ -1207,17 +1480,19 @@ export default function FeedBuilder() {
                           />
                           {t.showCustomText}
                         </label>
-                        <label className={styles.checkbox} style={{ marginTop: 8 }}>
-                          <input
-                            type="checkbox"
-                            checked={settings.showProfile}
-                            onChange={(event) => update("showProfile", event.currentTarget.checked)}
-                          />
-                          {t.showAccountInfo}
-                        </label>
+                        {!isMedia && (
+                          <label className={styles.checkbox} style={{ marginTop: 8 }}>
+                            <input
+                              type="checkbox"
+                              checked={settings.showProfile}
+                              onChange={(event) => update("showProfile", event.currentTarget.checked)}
+                            />
+                            {t.showAccountInfo}
+                          </label>
+                        )}
                       </div>
 
-                      {settings.showProfile && !["split", "scattered"].includes(settings.layout) && (
+                      {!isMedia && settings.showProfile && !["split", "scattered"].includes(settings.layout) && (
                         <div className={styles.subsection}>
                           <h4 className={styles.subheading}>{t.moreSettings}</h4>
                           {(
@@ -1500,13 +1775,15 @@ export default function FeedBuilder() {
 
                     <div className={styles.subsection}>
                       <h4 className={styles.subheading}>{t.postsSubheading}</h4>
-                      <div className={styles.field}>
-                        <label className={styles.label} htmlFor="posts-to-show">{t.postsToShow}</label>
-                        <select id="posts-to-show" className={styles.select} value={settings.postsToShow} onChange={(event) => update("postsToShow", event.currentTarget.value)}>
-                          <option value="own_posts">{t.ownPosts}</option>
-                          <option value="reels">{t.reels}</option>
-                        </select>
-                      </div>
+                      {!isMedia && (
+                        <div className={styles.field}>
+                          <label className={styles.label} htmlFor="posts-to-show">{t.postsToShow}</label>
+                          <select id="posts-to-show" className={styles.select} value={settings.postsToShow} onChange={(event) => update("postsToShow", event.currentTarget.value)}>
+                            <option value="own_posts">{t.ownPosts}</option>
+                            <option value="reels">{t.reels}</option>
+                          </select>
+                        </div>
+                      )}
                       <div className={styles.field}>
                         <label className={styles.label} htmlFor="image-fit">{t.imageFit}</label>
                         <select id="image-fit" className={styles.select} value={settings.postFit} onChange={(event) => update("postFit", event.currentTarget.value)}>
@@ -1631,6 +1908,7 @@ export default function FeedBuilder() {
                   </ol>
                 </div>
 
+                {!isMedia && (
                 <div className={styles.publishCard}>
                   <h3>{t.defaultLabel}</h3>
                   <p>{t.defaultHelp}</p>
@@ -1647,7 +1925,9 @@ export default function FeedBuilder() {
                     </button>
                   )}
                 </div>
+                )}
 
+                {!isMedia && (
                 <div className={styles.publishCard}>
                   <h3>{t.option2Title}</h3>
                   <p>{t.option2Body}</p>
@@ -1655,6 +1935,7 @@ export default function FeedBuilder() {
                     {t.enableEmbed}
                   </a>
                 </div>
+                )}
               </>
             )}
           </div>

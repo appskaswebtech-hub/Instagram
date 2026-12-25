@@ -1471,8 +1471,10 @@
         var posts = data.posts || [];
         var feed = data.feed || {};
         // Phones get the feed's mobile settings (layout, ratio, radius, heading...).
-        if (window.matchMedia('(max-width: 749px)').matches && feed.mobile) {
-          feed = Object.assign({}, feed, feed.mobile);
+        if (window.matchMedia('(max-width: 749px)').matches) {
+          if (feed.mobile) feed = Object.assign({}, feed, feed.mobile);
+          // Phones' own "Sort posts" order, when it differs from desktop.
+          if (Array.isArray(data.mobilePosts)) posts = data.mobilePosts;
         }
         if (forcedLayout) feed.layout = forcedLayout;
         // Theme editor overrides from the block settings (title only; empty
