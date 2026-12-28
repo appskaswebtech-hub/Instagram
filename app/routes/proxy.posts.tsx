@@ -157,6 +157,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     overlayLogo: f.overlayLogo,
     overlayContent: f.overlayContent,
     customCss: f.customCss,
+    marqueeSpeed: f.marqueeSpeed,
+    marqueeDirection: f.marqueeDirection,
+    marqueePauseButton: f.marqueePauseButton,
     // Advanced settings are Basic+: on Free the saved values are ignored.
     ...(canUseAdvancedSettings(planHandle) ? {} : ADVANCED_DEFAULTS),
   });

@@ -56,6 +56,7 @@ const THEME_APP_EMBED_HANDLE = "instagram_embed";
 const LAYOUTS = [
   "grid",
   "slider",
+  "marquee",
   "highlight",
   "coverflow",
   "masonry",
@@ -206,6 +207,9 @@ function toSettings(feed: StoredFeed): BuilderSettings {
     overlayContent: feed.overlayContent,
     customCss: feed.customCss ?? "",
     sortOrder: feed.sortOrder ?? "custom",
+    marqueeSpeed: feed.marqueeSpeed ?? "normal",
+    marqueeDirection: feed.marqueeDirection ?? "left",
+    marqueePauseButton: feed.marqueePauseButton ?? true,
   };
 }
 
@@ -864,6 +868,7 @@ export default function FeedBuilder() {
       "masonry",
       "highlight",
       "slider",
+      "marquee",
       "stories",
       "carousel",
       "stacked",
@@ -1373,6 +1378,45 @@ export default function FeedBuilder() {
                           unit="px"
                           onChange={(value) => update("cornerRadius", value)}
                         />
+                      )}
+                      {settings.layout === "marquee" && (
+                        <div style={{ marginTop: 8 }}>
+                          <h4 className={styles.subheading}>{t.marqueeHeading}</h4>
+                          <div className={styles.field}>
+                            <label className={styles.label} htmlFor="marquee-speed">{t.marqueeSpeed}</label>
+                            <select
+                              id="marquee-speed"
+                              className={styles.select}
+                              value={settings.marqueeSpeed}
+                              onChange={(event) => update("marqueeSpeed", event.currentTarget.value)}
+                            >
+                              <option value="slow">{t.marqueeSlow}</option>
+                              <option value="normal">{t.marqueeNormal}</option>
+                              <option value="fast">{t.marqueeFast}</option>
+                            </select>
+                          </div>
+                          <div className={styles.field}>
+                            <label className={styles.label} htmlFor="marquee-direction">{t.marqueeDirection}</label>
+                            <select
+                              id="marquee-direction"
+                              className={styles.select}
+                              value={settings.marqueeDirection}
+                              onChange={(event) => update("marqueeDirection", event.currentTarget.value)}
+                            >
+                              <option value="left">{t.marqueeLeft}</option>
+                              <option value="right">{t.marqueeRight}</option>
+                            </select>
+                          </div>
+                          <label className={styles.checkbox}>
+                            <input
+                              type="checkbox"
+                              checked={settings.marqueePauseButton}
+                              onChange={(event) => update("marqueePauseButton", event.currentTarget.checked)}
+                            />
+                            {t.marqueePauseButton}
+                          </label>
+                          <span className={styles.help}>{t.marqueeHelp}</span>
+                        </div>
                       )}
                       {settings.layout === "stories" && (
                         <div style={{ marginTop: 8 }}>

@@ -43,6 +43,10 @@ export interface PreviewSettings {
   paddingBottom?: number;
   storiesColsDesktop?: number;
   storiesColsMobile?: number;
+  /** Auto scroll layout. */
+  marqueeSpeed?: string;
+  marqueeDirection?: string;
+  marqueePauseButton?: boolean;
   background?: string;
   bgColor?: string;
 }
@@ -458,7 +462,7 @@ function Dots({ count, active = 0, onSelect }: { count: number; active?: number;
 }
 
 // Layouts whose posts can show their caption underneath (same as the storefront).
-export const CAPTION_LAYOUTS = new Set(["grid", "slider", "masonry", "stories", "stacked", "shop_grid", "shop_slider"]);
+export const CAPTION_LAYOUTS = new Set(["grid", "slider", "marquee", "masonry", "stories", "stacked", "shop_grid", "shop_slider"]);
 
 function ProfileCard({
   profile,
@@ -550,6 +554,9 @@ export default function FeedPreview({
   // Arrows and dots page through the posts, like the storefront. Back to
   // the first page when the layout, device or columns change.
   const [page, setPage] = useState(0);
+  // Auto scroll: paused by its button, or while the pointer is over it.
+  const [marqueePaused, setMarqueePaused] = useState(false);
+  const [marqueeHover, setMarqueeHover] = useState(false);
   useEffect(() => setPage(0), [settings.layout, device, cols, shown.length]);
   /** Arrows + dots for `pages` pages (the current one clamped). */
   const pager = (pages: number) => {
@@ -636,6 +643,70 @@ export default function FeedPreview({
               {pages > 1 && nav.arrows}
             </div>
             {pages > 1 && nav.dots}
+          </div>
+        );
+        break;
+      }
+      case "marquee": {
+        // Same as the storefront: `cols` posts in view, the row glides on its
+        // own and loops (two copies, the second picks up where the first ends).
+        const slots = Math.max(1, cols);
+        const loop: PreviewPost[] = [];
+        while (loop.length < Math.max(slots, shown.length)) loop.push(...shown);
+        const seconds = { slow: 6, normal: 4, fast: 2.5 }[settings.marqueeSpeed ?? "normal"] ?? 4;
+        const width = `calc((100cqw - ${gap * (slots - 1)}px) / ${slots})`;
+        body = (
+          <div
+            style={{ position: "relative", overflow: "hidden", containerType: "inline-size" }}
+            onMouseEnter={() => setMarqueeHover(true)}
+            onMouseLeave={() => setMarqueeHover(false)}
+          >
+            <style>{"@keyframes instafeedPreviewMarquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}"}</style>
+            <div
+              style={{
+                display: "flex",
+                width: "max-content",
+                animation: `instafeedPreviewMarquee ${loop.length * seconds}s linear infinite`,
+                animationDirection: settings.marqueeDirection === "right" ? "reverse" : "normal",
+                animationPlayState: marqueePaused || marqueeHover ? "paused" : "running",
+              }}
+            >
+              {[0, 1].flatMap((copy) =>
+                loop.map((post, i) => (
+                  <div key={`${copy}-${i}-${post.key}`} style={{ flex: "none", width, marginRight: gap }}>
+                    {tile(post)}
+                  </div>
+                )),
+              )}
+            </div>
+            {settings.marqueePauseButton !== false && (
+              <button
+                type="button"
+                onClick={() => setMarqueePaused((value) => !value)}
+                aria-label={marqueePaused ? "Play" : "Pause"}
+                style={{
+                  position: "absolute",
+                  right: 8,
+                  bottom: 8,
+                  zIndex: 20,
+                  width: 26,
+                  height: 26,
+                  border: "none",
+                  padding: 0,
+                  borderRadius: "50%",
+                  background: "rgba(255,255,255,0.95)",
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
+                  color: "#303030",
+                  fontSize: 11,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {marqueePaused ? "▶" : "❚❚"}
+              </button>
+            )}
           </div>
         );
         break;

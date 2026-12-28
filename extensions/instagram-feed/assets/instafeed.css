@@ -789,6 +789,73 @@
   text-align: center;
 }
 
+/* ---------- Auto scroll (marquee) ---------- */
+.instafeed-marquee {
+  position: relative;
+  overflow: hidden;
+}
+.instafeed-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: instafeed-marquee var(--instafeed-mq-duration, 40s) linear infinite;
+  will-change: transform;
+}
+.instafeed-marquee-track > * {
+  flex: 0 0 auto;
+  width: var(--instafeed-mq-w, 240px);
+  margin-right: var(--instafeed-gap);
+}
+.instafeed-marquee.is-reverse .instafeed-marquee-track {
+  animation-direction: reverse;
+}
+.instafeed-marquee.is-paused .instafeed-marquee-track,
+.instafeed-marquee.is-offscreen .instafeed-marquee-track {
+  animation-play-state: paused;
+}
+/* Stop while a shopper points at a post, so it is easy to click. */
+@media (hover: hover) {
+  .instafeed-marquee:hover .instafeed-marquee-track {
+    animation-play-state: paused;
+  }
+}
+@keyframes instafeed-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.instafeed-marquee-toggle {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 5;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
+  color: #222;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.instafeed-marquee-toggle:hover {
+  background: #fff;
+}
+/* Shoppers who ask for less motion get a row they scroll themselves. */
+@media (prefers-reduced-motion: reduce) {
+  .instafeed-marquee {
+    overflow-x: auto;
+  }
+  .instafeed-marquee-track {
+    animation: none;
+  }
+  .instafeed-marquee-toggle {
+    display: none;
+  }
+}
+
 .instafeed-list {
   display: flex;
   flex-direction: column;
@@ -1135,7 +1202,8 @@
   height: 100%;
   max-width: 100%;
   min-width: 0;
-  object-fit: contain;
+  /* Fill the whole media side: no black bars above/below the photo. */
+  object-fit: cover;
   border-radius: 0;
   aspect-ratio: auto;
   cursor: default;

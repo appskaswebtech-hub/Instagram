@@ -11,6 +11,7 @@ import { resolveMediaUrl } from "./uploads.server";
 export const FEED_LAYOUTS = [
   "grid",
   "slider",
+  "marquee",
   "masonry",
   "highlight",
   "coverflow",
@@ -194,6 +195,12 @@ export interface FeedEditorInput {
   customCss: string;
   /** "Sort posts": custom, newest, oldest, most_liked, most_commented. */
   sortOrder: string;
+  /** Auto scroll layout: slow, normal or fast. */
+  marqueeSpeed: string;
+  /** Auto scroll layout: "left" (right to left) or "right". */
+  marqueeDirection: string;
+  /** Auto scroll layout: the pause/play button in the corner. */
+  marqueePauseButton: boolean;
 }
 
 export const MAX_FEED_POSTS = 400;
@@ -201,6 +208,8 @@ export const TITLE_WEIGHTS = ["normal", "medium", "semibold", "bold"] as const;
 export const TEXT_ALIGNS = ["left", "center", "right"] as const;
 export const BACKGROUNDS = ["frame", "transparent", "color"] as const;
 export const VIDEO_PLAY = ["none", "visible", "hover"] as const;
+export const MARQUEE_SPEEDS = ["slow", "normal", "fast"] as const;
+export const MARQUEE_DIRECTIONS = ["left", "right"] as const;
 /** Pixel gap for the older named spacing presets (feeds saved before postGap). */
 export const SPACING_PX: Record<string, number> = { none: 0, small: 8, medium: 16, large: 24 };
 
@@ -483,6 +492,9 @@ function sanitizeBuilderFields(raw: Partial<FeedBuilderInput>) {
       overlayContent: raw.overlayContent === true,
       customCss: String(raw.customCss ?? "").slice(0, 20000),
       sortOrder: normalizeSortOrder(raw.sortOrder),
+      marqueeSpeed: pick(raw.marqueeSpeed, MARQUEE_SPEEDS, "normal"),
+      marqueeDirection: pick(raw.marqueeDirection, MARQUEE_DIRECTIONS, "left"),
+      marqueePauseButton: raw.marqueePauseButton !== false,
   };
 }
 

@@ -1,7 +1,7 @@
 // Which plan unlocks what. Client-safe: used by admin pages (lock badges),
 // the server (saving feeds) and the app proxy (storefront fallback).
 //
-//   Free  - 20 posts, Grid, Slider
+//   Free  - 20 posts, Grid, Slider, Auto scroll
 //   Basic - 50 posts, + Highlight, Coverflow, Masonry
 //   Pro   - unlimited posts, every layout
 
@@ -15,7 +15,7 @@ export const PLAN_POST_LIMITS: Record<PlanHandle, number> = {
   pro: Infinity,
 };
 
-const FREE_LAYOUTS = new Set(["grid", "slider"]);
+const FREE_LAYOUTS = new Set(["grid", "slider", "marquee"]);
 const BASIC_LAYOUTS = new Set(["highlight", "coverflow", "masonry"]);
 
 /** Lowest plan that includes a layout. Unknown layouts need Pro. */
@@ -46,6 +46,7 @@ export function allowedLayouts(plan: string | null | undefined, all: readonly st
 export const ALL_LAYOUTS = [
   "grid",
   "slider",
+  "marquee",
   "highlight",
   "coverflow",
   "masonry",

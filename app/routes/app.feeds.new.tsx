@@ -27,6 +27,7 @@ const TABS = {
   page: [
     "grid",
     "slider",
+    "marquee",
     "highlight",
     "coverflow",
     "masonry",
@@ -45,7 +46,7 @@ type Tab = keyof typeof TABS;
 const POPULAR = new Set(["grid", "slider"]);
 // Layouts whose card shows a "Follow us on Instagram" title also get it as
 // their default heading, so the storefront matches the card.
-const TITLE_LAYOUTS = new Set(["grid", "masonry", "stacked", "list", "shop_grid", "shop_slider"]);
+const TITLE_LAYOUTS = new Set(["grid", "marquee", "masonry", "stacked", "list", "shop_grid", "shop_slider"]);
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);

@@ -44,6 +44,8 @@
         close: 'Close',
         previous: 'Previous',
         next: 'Next',
+        pause: 'Pause',
+        play: 'Play',
         follow: 'Follow',
         followers: 'Followers',
         postsLabel: 'Posts',
@@ -70,6 +72,8 @@
         close: 'Schließen',
         previous: 'Zurück',
         next: 'Weiter',
+        pause: 'Pause',
+        play: 'Abspielen',
         follow: 'Folgen',
         followers: 'Follower',
         postsLabel: 'Beiträge',
@@ -96,6 +100,8 @@
         close: 'Cerrar',
         previous: 'Anterior',
         next: 'Siguiente',
+        pause: 'Pausa',
+        play: 'Reproducir',
         follow: 'Seguir',
         followers: 'Seguidores',
         postsLabel: 'Publicaciones',
@@ -122,6 +128,8 @@
         close: 'Fermer',
         previous: 'Précédent',
         next: 'Suivant',
+        pause: 'Pause',
+        play: 'Lecture',
         follow: 'Suivre',
         followers: 'Abonnés',
         postsLabel: 'Publications',
@@ -148,6 +156,8 @@
         close: 'Chiudi',
         previous: 'Precedente',
         next: 'Successivo',
+        pause: 'Pausa',
+        play: 'Riproduci',
         follow: 'Segui',
         followers: 'Follower',
         postsLabel: 'Post',
@@ -282,6 +292,8 @@
       close: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>',
       prev: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>',
       next: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>',
+      pause: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>',
+      play: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"></path></svg>',
       instagram: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"></circle></svg>',
       collection: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>',
     };
@@ -1345,7 +1357,7 @@
       return 'hover';
     }
 
-    var CAPTION_LAYOUTS = ['grid', 'slider', 'masonry', 'stories', 'stacked', 'shop_grid', 'shop_slider'];
+    var CAPTION_LAYOUTS = ['grid', 'slider', 'marquee', 'masonry', 'stories', 'stacked', 'shop_grid', 'shop_slider'];
 
     function buildPostElement(post, feed, postIndex) {
       var wrapper = document.createElement('div');
@@ -1579,6 +1591,7 @@
 
         var layoutClassMap = {
           slider: 'instafeed-slider',
+          marquee: 'instafeed-marquee-track',
           list: 'instafeed-list',
           grid: 'instafeed-grid',
           masonry: 'instafeed-masonry',
@@ -1814,6 +1827,53 @@
           if (splitCount > splitCols * splitRows) {
             addScrollArrows(splitWrap, container);
             addScrollDots(splitWrap, container);
+          }
+        } else if (layout === 'marquee') {
+          // Auto scroll: the posts glide sideways on their own and loop.
+          // The track holds two copies of the posts and moves by exactly one
+          // copy, so the second takes over seamlessly where the first began.
+          var mqWrap = el('div', 'instafeed-marquee');
+          if (feed.marqueeDirection === 'right') mqWrap.classList.add('is-reverse');
+          mqWrap.appendChild(container);
+          root.appendChild(mqWrap);
+          var mqCols = Math.max(1, cols);
+          var mqPosts = ordered.slice(0, maxPosts);
+          // One copy must at least fill the row.
+          var mqLoop = [];
+          while (mqPosts.length && mqLoop.length < Math.max(mqCols, mqPosts.length)) {
+            mqLoop = mqLoop.concat(mqPosts);
+          }
+          container.innerHTML = '';
+          [0, 1].forEach(function () {
+            mqLoop.forEach(function (post) {
+              container.appendChild(buildPostElement(post, feed, allPosts.indexOf(post)));
+            });
+          });
+          var mqSeconds = { slow: 6, normal: 4, fast: 2.5 }[feed.marqueeSpeed] || 4;
+          container.style.setProperty('--instafeed-mq-duration', (mqLoop.length * mqSeconds) + 's');
+          // `cols` posts in view: each post's width from the row's width.
+          var sizeMarquee = function () {
+            var first = container.firstElementChild;
+            var gapPx = first ? parseFloat(getComputedStyle(first).marginRight) || 0 : 0;
+            var width = (mqWrap.clientWidth - gapPx * (mqCols - 1)) / mqCols;
+            if (width > 0) container.style.setProperty('--instafeed-mq-w', width + 'px');
+          };
+          sizeMarquee();
+          window.addEventListener('resize', sizeMarquee);
+          // Stand still while off screen (saves battery).
+          if ('IntersectionObserver' in window) {
+            new IntersectionObserver(function (entries) {
+              mqWrap.classList.toggle('is-offscreen', !entries[0].isIntersecting);
+            }).observe(mqWrap);
+          }
+          if (feed.marqueePauseButton !== false) {
+            var mqToggle = iconButton('instafeed-marquee-toggle', ICONS.pause, ti.pause);
+            mqToggle.addEventListener('click', function () {
+              var paused = mqWrap.classList.toggle('is-paused');
+              mqToggle.innerHTML = paused ? ICONS.play : ICONS.pause;
+              mqToggle.setAttribute('aria-label', paused ? ti.play : ti.pause);
+            });
+            mqWrap.appendChild(mqToggle);
           }
         } else if (layout === 'shop_slider') {
           var shownShop = Math.min(maxPosts, posts.length);

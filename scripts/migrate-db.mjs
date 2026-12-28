@@ -145,6 +145,10 @@ async function main() {
     ["Feed", "kind", "VARCHAR(191) NOT NULL DEFAULT 'instagram'"],
     // "Sort posts" (feed editor, desktop; phones keep theirs in mobileSettings).
     ["Feed", "sortOrder", "VARCHAR(191) NOT NULL DEFAULT 'custom'"],
+    // Auto scroll layout (desktop; phones keep theirs in mobileSettings).
+    ["Feed", "marqueeSpeed", "VARCHAR(191) NOT NULL DEFAULT 'normal'"],
+    ["Feed", "marqueeDirection", "VARCHAR(191) NOT NULL DEFAULT 'left'"],
+    ["Feed", "marqueePauseButton", "BOOLEAN NOT NULL DEFAULT true"],
     ["InstagramPost", "likeCount", "INTEGER NULL"],
     ["InstagramPost", "commentsCount", "INTEGER NULL"],
   ];

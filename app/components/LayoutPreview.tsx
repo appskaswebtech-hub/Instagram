@@ -28,7 +28,7 @@ export interface PreviewProfile {
 
 // Which header each layout's card shows, like the storefront defaults.
 const PROFILE_HEADER = new Set(["slider", "highlight", "coverflow", "stories", "carousel", "collage"]);
-const TITLE_HEADER = new Set(["grid", "masonry", "stacked", "list", "shop_grid", "shop_slider"]);
+const TITLE_HEADER = new Set(["grid", "marquee", "masonry", "stacked", "list", "shop_grid", "shop_slider"]);
 
 function Tile({
   images,
@@ -258,6 +258,38 @@ export default function LayoutPreview({
           )}
           <Dots />
         </>
+      );
+      break;
+
+    case "marquee":
+      // A row running off both edges (it scrolls by itself) with the
+      // pause button in the corner.
+      content = body(
+        <>
+          <div style={{ display: "flex", gap: 6, height: "100%", marginLeft: "-14%", marginRight: "-14%" }}>
+            {[0, 1, 2, 3, 4].map((i) => t(i, { flex: 1 }))}
+          </div>
+          <span
+            style={{
+              position: "absolute",
+              right: 4,
+              bottom: 4,
+              width: 14,
+              height: 14,
+              borderRadius: "50%",
+              background: "rgba(255,255,255,0.95)",
+              boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 1.5,
+            }}
+          >
+            <span style={{ width: 1.5, height: 5, background: "#303030" }} />
+            <span style={{ width: 1.5, height: 5, background: "#303030" }} />
+          </span>
+        </>,
+        { overflow: "hidden" },
       );
       break;
 

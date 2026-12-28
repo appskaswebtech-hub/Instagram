@@ -295,7 +295,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       planFreeDescription: "A simple way to get started with your Instagram gallery.",
       planFreeFeatures: [
         "Up to 20 posts",
-        "Grid and Slider layouts",
+        "Grid, Slider and Auto scroll layouts",
         "Upload from your computer",
         "Add media via URL",
         "Sync your Instagram feed",
@@ -635,7 +635,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       planFreeDescription: "Ein einfacher Einstieg für Ihre Instagram-Galerie.",
       planFreeFeatures: [
         "Bis zu 20 Beiträge",
-        "Raster- und Slider-Layouts",
+        "Raster-, Slider- und Automatischer-Lauf-Layouts",
         "Upload vom Computer",
         "Medien per URL hinzufügen",
         "Instagram-Feed synchronisieren",
@@ -975,7 +975,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       planFreeDescription: "Una forma sencilla de empezar con tu galería de Instagram.",
       planFreeFeatures: [
         "Hasta 20 publicaciones",
-        "Diseños Cuadrícula y Carrusel",
+        "Diseños Cuadrícula, Carrusel y Desplazamiento automático",
         "Subir desde tu computadora",
         "Agregar contenido por URL",
         "Sincronizar tu feed de Instagram",
@@ -1315,7 +1315,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       planFreeDescription: "Un moyen simple de démarrer avec votre galerie Instagram.",
       planFreeFeatures: [
         "Jusqu'à 20 publications",
-        "Mises en page Grille et Carrousel",
+        "Mises en page Grille, Carrousel et Défilement automatique",
         "Import depuis votre ordinateur",
         "Ajouter un média via une URL",
         "Synchroniser votre flux Instagram",
@@ -1654,7 +1654,7 @@ export const translations: Record<Locale, Record<string, any>> = {
       planFreeDescription: "Un modo semplice per iniziare con la tua galleria Instagram.",
       planFreeFeatures: [
         "Fino a 20 post",
-        "Layout Griglia e Slider",
+        "Layout Griglia, Slider e Scorrimento automatico",
         "Caricamento dal computer",
         "Aggiungi contenuti tramite URL",
         "Sincronizza il tuo feed Instagram",
