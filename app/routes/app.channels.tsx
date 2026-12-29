@@ -249,7 +249,8 @@ export default function Channels() {
           <div style={{ minWidth: 0 }}>
             <div className={styles.titleRow}>
               <h3 className={styles.title}>{title}</h3>
-              <PlanBadge plan={data.channelPlans[channel]} label={planName(channel)} />
+              {/* Only on channels the plan doesn't include (like the layout picker). */}
+              {locked && <PlanBadge plan={data.channelPlans[channel]} label={planName(channel)} />}
             </div>
             <p className={styles.desc}>{desc}</p>
           </div>
