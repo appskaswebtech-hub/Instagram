@@ -146,7 +146,8 @@ export default function GrowFeatures({
             <div className={styles.growBody}>
               <h3 className={styles.growTitle}>
                 {card.title}
-                <PlanBadge plan="pro" label={proLabel} />
+                {/* Only when the plan doesn't include it (like the Channels page). */}
+                {!unlocked && <PlanBadge plan="pro" label={proLabel} />}
               </h3>
               <p>{card.body}</p>
               <button
