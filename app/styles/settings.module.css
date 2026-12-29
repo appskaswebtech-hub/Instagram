@@ -194,3 +194,18 @@
   color: #5b3a86 !important;
   font-size: 12px;
 }
+
+/* Channels section (below the main settings). */
+.sectionHead {
+  margin: 26px 2px 10px;
+}
+.sectionHead h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.sectionHead p {
+  margin: 0;
+  color: var(--muted, #786c82);
+  font-size: 13px;
+}

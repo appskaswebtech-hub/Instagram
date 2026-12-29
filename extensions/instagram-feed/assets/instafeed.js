@@ -1464,10 +1464,41 @@
       return wrapper;
     }
 
+    // Channels > SEO rich snippets: schema.org data describing the posts, so
+    // search engines and AI assistants understand the gallery. Once per page.
+    function addSeoSnippets(list, profile, feedSettings) {
+      if (document.querySelector('script[data-instagallery-seo]')) return;
+      var images = [];
+      list.slice(0, 20).forEach(function (post) {
+        var src = post.thumbnailUrl || (post.mediaType === 'VIDEO' ? '' : post.mediaUrl);
+        if (!src) return;
+        var image = { '@type': 'ImageObject', contentUrl: src, thumbnailUrl: src };
+        if (post.caption) image.caption = String(post.caption).slice(0, 300);
+        if (post.permalink) image.url = post.permalink;
+        if (profile && profile.username) image.creator = { '@type': 'Person', name: profile.username, url: profile.url };
+        images.push(image);
+      });
+      if (!images.length) return;
+      var gallery = {
+        '@context': 'https://schema.org',
+        '@type': 'ImageGallery',
+        name: (feedSettings && feedSettings.title) || (profile && profile.username ? '@' + profile.username + ' on Instagram' : 'Instagram'),
+        url: window.location.href.split('#')[0],
+        image: images,
+      };
+      var tag = document.createElement('script');
+      tag.type = 'application/ld+json';
+      tag.setAttribute('data-instagallery-seo', '1');
+      tag.textContent = JSON.stringify(gallery).replace(/</g, '\\u003c');
+      document.head.appendChild(tag);
+    }
+
     // Blocks without a Feed ID (including every block added before multiple
     // feeds existed) get the shop's default feed.
     var feedId = (root.getAttribute('data-feed-id') || '').trim();
     var postsUrl = '/apps/instafeed/posts' + (feedId ? '?feed=' + encodeURIComponent(feedId) : '');
+    // Added with Channels > Embed code (hidden when that's turned off in Settings).
+    if (root.hasAttribute('data-instagallery-embed')) postsUrl += (feedId ? '&' : '?') + 'embed=1';
     // Product page block: the posts tagged with this product.
     var productId = (root.getAttribute('data-product-id') || '').trim();
     if (productId) postsUrl = '/apps/instafeed/product-posts?product=' + encodeURIComponent(productId);
@@ -1482,6 +1513,7 @@
         }
         var posts = data.posts || [];
         var feed = data.feed || {};
+        if (data.seo) addSeoSnippets(posts, data.profile, feed);
         // Phones get the feed's mobile settings (layout, ratio, radius, heading...).
         if (window.matchMedia('(max-width: 749px)').matches) {
           if (feed.mobile) feed = Object.assign({}, feed, feed.mobile);
@@ -1851,15 +1883,23 @@
           });
           var mqSeconds = { slow: 6, normal: 4, fast: 2.5 }[feed.marqueeSpeed] || 4;
           container.style.setProperty('--instafeed-mq-duration', (mqLoop.length * mqSeconds) + 's');
-          // `cols` posts in view: each post's width from the row's width.
-          var sizeMarquee = function () {
-            var first = container.firstElementChild;
-            var gapPx = first ? parseFloat(getComputedStyle(first).marginRight) || 0 : 0;
-            var width = (mqWrap.clientWidth - gapPx * (mqCols - 1)) / mqCols;
-            if (width > 0) container.style.setProperty('--instafeed-mq-w', width + 'px');
-          };
-          sizeMarquee();
-          window.addEventListener('resize', sizeMarquee);
+          // `cols` posts in view: the CSS sizes each post from the row's own
+          // width (a container), so the theme's layout can't stretch them.
+          mqWrap.style.setProperty('--instafeed-mq-cols', mqCols);
+          // The row has no width of its own (it moves), so themes whose
+          // blocks size to their content would shrink it to the title.
+          // Make this feed, and Shopify's app block around it, fill the
+          // width the section gives it.
+          [root, root.closest('.shopify-app-block')].forEach(function (node) {
+            if (!node || !node.parentElement) return;
+            node.style.width = '100%';
+            node.style.maxWidth = '100%';
+            node.style.minWidth = '0';
+            var parentStyle = getComputedStyle(node.parentElement);
+            if (parentStyle.display.indexOf('flex') !== -1 && parentStyle.flexDirection.indexOf('column') === 0) {
+              node.style.alignSelf = 'stretch';
+            }
+          });
           // Stand still while off screen (saves battery).
           if ('IntersectionObserver' in window) {
             new IntersectionObserver(function (entries) {

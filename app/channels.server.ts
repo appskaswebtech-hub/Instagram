@@ -1,0 +1,72 @@
+import { createHash, randomBytes } from "node:crypto";
+import prisma from "./db.server";
+
+// Channels page: the shop's SEO snippets switch and its Feed API key.
+// The key itself is shown once when created; only its SHA-256 hash and last
+// four characters are stored.
+
+export async function getChannelSettings(shop: string) {
+  const row = await prisma.channelSettings.findUnique({ where: { shop } });
+  return {
+    seoEnabled: row?.seoEnabled ?? false,
+    // Settings > Channels switches (on until the merchant turns one off).
+    embedEnabled: row?.embedEnabled ?? true,
+    emailEnabled: row?.emailEnabled ?? true,
+    apiEnabled: row?.apiEnabled ?? true,
+    apiKeyHint: row?.apiKeyHint ?? null,
+    apiKeyCreatedAt: row?.apiKeyHash ? row.updatedAt : null,
+  };
+}
+
+const SWITCH_FIELDS = {
+  seo: "seoEnabled",
+  embed: "embedEnabled",
+  email: "emailEnabled",
+  api: "apiEnabled",
+} as const;
+export type ChannelSwitch = keyof typeof SWITCH_FIELDS;
+
+export function isChannelSwitch(value: unknown): value is ChannelSwitch {
+  return typeof value === "string" && value in SWITCH_FIELDS;
+}
+
+/** Settings > Channels (and the SEO card's switch): turn a channel on or off. */
+export async function setChannelEnabled(shop: string, channel: ChannelSwitch, enabled: boolean) {
+  const data = { [SWITCH_FIELDS[channel]]: enabled };
+  await prisma.channelSettings.upsert({ where: { shop }, create: { shop, ...data }, update: data });
+}
+
+export async function setSeoEnabled(shop: string, enabled: boolean) {
+  await setChannelEnabled(shop, "seo", enabled);
+}
+
+function hashKey(key: string) {
+  return createHash("sha256").update(key).digest("hex");
+}
+
+/** A new Feed API key (replaces the old one). Returned only this once. */
+export async function createApiKey(shop: string) {
+  const key = `igk_${randomBytes(24).toString("base64url")}`;
+  const data = { apiKeyHash: hashKey(key), apiKeyHint: key.slice(-4) };
+  await prisma.channelSettings.upsert({ where: { shop }, create: { shop, ...data }, update: data });
+  return key;
+}
+
+export async function revokeApiKey(shop: string) {
+  await prisma.channelSettings.updateMany({ where: { shop }, data: { apiKeyHash: null, apiKeyHint: null } });
+}
+
+/** The shop a Feed API key belongs to, or null. */
+export async function shopForApiKey(key: string | null | undefined) {
+  const clean = String(key ?? "").trim();
+  if (!/^igk_[A-Za-z0-9_-]{20,}$/.test(clean)) return null;
+  const row = await prisma.channelSettings.findUnique({
+    where: { apiKeyHash: hashKey(clean) },
+    select: { shop: true },
+  });
+  return row?.shop ?? null;
+}
+
+export async function deleteChannelSettings(shop: string) {
+  await prisma.channelSettings.deleteMany({ where: { shop } });
+}

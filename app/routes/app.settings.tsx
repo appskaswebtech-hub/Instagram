@@ -6,19 +6,25 @@ import { authenticate } from "../shopify.server";
 import { getFeed, saveFeedDesignSettings } from "../feed.server";
 import { saveStorefrontSettings } from "../storefront-settings.server";
 import { resolveLocale, getDictionary } from "../i18n/resolve.server";
+import { interpolate } from "../i18n/format";
 import { SUPPORTED_LOCALES } from "../i18n/locales";
 import { normalizeMediaSource } from "../media-source";
 import prisma from "../db.server";
 import PageFooter from "../components/PageFooter";
+import { getChannelSettings, isChannelSwitch, setChannelEnabled } from "../channels.server";
+import { getCachedPlanHandle } from "../plan-limits.server";
+import { CHANNEL_PLANS, canUseChannel, type Channel } from "../plans";
 import styles from "../styles/settings.module.css";
 import settingsStyles from "../styles/settings.module.css?inline";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  const [feed, customCount, instagramCount] = await Promise.all([
+  const [feed, customCount, instagramCount, channelSettings, plan] = await Promise.all([
     getFeed(session.shop),
     prisma.customMedia.count({ where: { shop: session.shop, hidden: false } }),
     prisma.instagramPost.count({ where: { shop: session.shop, hidden: false } }),
+    getChannelSettings(session.shop),
+    getCachedPlanHandle(session.shop),
   ]);
   const locale = await resolveLocale(session.shop, request);
   const t = getDictionary(locale, "settings");
@@ -36,6 +42,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       language: feed?.language ?? "auto",
       mediaSource: normalizeMediaSource(feed?.mediaSource),
     },
+    // Channels section: each channel's switch, and whether the plan has it.
+    channels: (["seo", "embed", "email", "api"] as Channel[]).map((channel) => ({
+      channel,
+      enabled: channel === "seo" ? channelSettings.seoEnabled : channelSettings[`${channel}Enabled`],
+      unlocked: canUseChannel(channel, plan),
+      plan: CHANNEL_PLANS[channel],
+    })),
     // For the "Show in your storefront" hint.
     hasCustomMedia: customCount > 0,
     hasInstagramPosts: instagramCount > 0,
@@ -45,6 +58,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const formData = await request.formData();
+  // Channels section: one channel's switch.
+  if (formData.get("intent") === "channel") {
+    const channel = formData.get("channel");
+    if (!isChannelSwitch(channel)) return { saved: false };
+    const enabled = formData.get("enabled") === "true";
+    // A channel the plan doesn't include can be turned off, not on.
+    if (enabled && !canUseChannel(channel, await getCachedPlanHandle(session.shop))) return { saved: false };
+    await setChannelEnabled(session.shop, channel, enabled);
+    return { saved: true };
+  }
   const language = String(formData.get("language") ?? "auto");
 
   await saveFeedDesignSettings(session.shop, {
@@ -69,6 +92,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   return { saved: true };
 };
 
+const CHANNEL_ICONS: Record<Channel, string> = {
+  seo: "M11 17.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM20 20l-4.2-4.2",
+  embed: "m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14",
+  email: "M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3.5 6l8.5 7 8.5-7",
+  api: "M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM11 12l9-9M16 7l3 3M14 9l2 2",
+};
+
 function SettingRow({
   iconPath,
   heading,
@@ -77,6 +107,7 @@ function SettingRow({
   checked,
   onChange,
   comingSoon,
+  planBadge,
 }: {
   iconPath: string;
   heading: string;
@@ -86,6 +117,8 @@ function SettingRow({
   onChange: () => void;
   /** Label text: the option isn't live on the storefront yet (switch disabled). */
   comingSoon?: string;
+  /** Plan badge text: the plan doesn't include it (switch off and disabled). */
+  planBadge?: string;
 }) {
   return (
     <div className={`${styles.row} ${comingSoon ? styles.rowSoon : ""}`}>
@@ -108,6 +141,7 @@ function SettingRow({
           <h2>
             {heading}
             {comingSoon && <span className={styles.soonBadge}>{comingSoon}</span>}
+            {planBadge && <span className={styles.soonBadge}>{planBadge}</span>}
           </h2>
           <p>
             <strong>{label}</strong>
@@ -115,7 +149,7 @@ function SettingRow({
           <p>{details}</p>
         </div>
       </div>
-      {comingSoon ? (
+      {comingSoon || planBadge ? (
         <s-switch checked={false} disabled></s-switch>
       ) : (
         <s-switch checked={checked} onChange={onChange}></s-switch>
@@ -125,7 +159,7 @@ function SettingRow({
 }
 
 export default function Settings() {
-  const { settings, hasCustomMedia, hasInstagramPosts, t, tc } = useLoaderData<typeof loader>();
+  const { settings, channels, hasCustomMedia, hasInstagramPosts, t, tc } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const shopify = useAppBridge();
 
@@ -326,6 +360,28 @@ export default function Settings() {
               <s-option value="it">{t.languageOptionIt}</s-option>
             </s-select>
           </div>
+        </div>
+
+        <div className={styles.sectionHead} id="channels">
+          <h2>{t.channelsHeading}</h2>
+          <p>{t.channelsIntro}</p>
+        </div>
+        <div className={styles.panel}>
+            {/* Channels (Channels page): turn each one on or off. */}
+            {channels.map(({ channel, enabled, unlocked, plan }) => (
+              <SettingRow
+                key={channel}
+                iconPath={CHANNEL_ICONS[channel]}
+                heading={t[`channel_${channel}`]}
+                label={t[`channel_${channel}Label`]}
+                details={unlocked ? t[`channel_${channel}Details`] : interpolate(t.channelLocked, { plan: plan === "pro" ? "Pro" : "Basic" })}
+                checked={enabled}
+                planBadge={unlocked ? undefined : plan === "pro" ? "Pro" : "Basic"}
+                onChange={() =>
+                  fetcher.submit({ intent: "channel", channel, enabled: String(!enabled) }, { method: "POST" })
+                }
+              />
+            ))}
         </div>
       </div>
 

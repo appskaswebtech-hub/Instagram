@@ -208,6 +208,39 @@ async function main() {
     );
   }
 
+  // 2g. Channels page: SEO snippets switch and Feed API key, one row per shop.
+  if (!(await tableExists("ChannelSettings"))) {
+    await run(
+      "create table ChannelSettings",
+      `CREATE TABLE \`ChannelSettings\` (
+        \`shop\` VARCHAR(191) NOT NULL,
+        \`seoEnabled\` BOOLEAN NOT NULL DEFAULT false,
+        \`embedEnabled\` BOOLEAN NOT NULL DEFAULT true,
+        \`emailEnabled\` BOOLEAN NOT NULL DEFAULT true,
+        \`apiEnabled\` BOOLEAN NOT NULL DEFAULT true,
+        \`apiKeyHash\` VARCHAR(64) NULL,
+        \`apiKeyHint\` VARCHAR(8) NULL,
+        \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        PRIMARY KEY (\`shop\`),
+        UNIQUE INDEX \`ChannelSettings_apiKeyHash_key\` (\`apiKeyHash\`)
+      ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+    );
+  }
+
+  // Channel switches added after the table first shipped (no-op on new tables).
+  for (const [column, definition] of [
+    ["embedEnabled", "BOOLEAN NOT NULL DEFAULT true"],
+    ["emailEnabled", "BOOLEAN NOT NULL DEFAULT true"],
+    ["apiEnabled", "BOOLEAN NOT NULL DEFAULT true"],
+  ]) {
+    if (!(await columnExists("ChannelSettings", column))) {
+      await run(
+        `add ChannelSettings.${column}`,
+        `ALTER TABLE \`ChannelSettings\` ADD COLUMN \`${column}\` ${definition}`,
+      );
+    }
+  }
+
   // 2f. Merchant feedback popup (star rating + comment), one row per shop.
   if (!(await tableExists("AppFeedback"))) {
     await run(

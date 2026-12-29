@@ -12,6 +12,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   await prisma.instagramPost.deleteMany({ where: { shop } });
   await prisma.instagramAccount.deleteMany({ where: { shop } });
+  await prisma.channelSettings.deleteMany({ where: { shop } });
   await deletePopupSettings(shop);
   await deleteProductPageSettings(shop);
   await deleteFeedback(shop);

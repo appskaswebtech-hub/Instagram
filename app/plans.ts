@@ -73,6 +73,19 @@ export function isComingSoon(layout: string): boolean {
   return COMING_SOON_LAYOUTS.has(layout);
 }
 
+/** Lowest plan for each card on the Channels page. */
+export const CHANNEL_PLANS = {
+  embed: "free",
+  seo: "basic",
+  email: "basic",
+  api: "pro",
+} as const satisfies Record<string, PlanHandle>;
+export type Channel = keyof typeof CHANNEL_PLANS;
+
+export function canUseChannel(channel: Channel, plan: string | null | undefined): boolean {
+  return PLAN_RANK[normalizePlan(plan)] >= PLAN_RANK[CHANNEL_PLANS[channel]];
+}
+
 /**
  * "Advanced settings" in the feed editor (background, video autoplay, media
  * overlay, posts options, custom CSS): Basic and Pro. On Free the storefront

@@ -17,6 +17,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   // too, so a reinstall starts on Free and paid limits only return after the
   // merchant approves a new charge. deleteMany is safe if this runs twice.
   await db.shopPlan.deleteMany({ where: { shop } });
+  // Channels: the Feed API key stops working once the app is removed.
+  await db.channelSettings.deleteMany({ where: { shop } });
 
   return new Response();
 };

@@ -70,6 +70,7 @@ export default function App() {
             Feed editing lives at /app/main-feed?feed=<id> (opened from Feeds). */}
         <s-link href="/app/feeds">Feeds</s-link>
         <s-link href="/app/custom-media">Media library</s-link>
+        <s-link href="/app/channels">Channels</s-link>
         <s-link href="/app/settings">Settings</s-link>
         <s-link href="/app/billing">Billing</s-link>
         {/* Our other apps. A separate path (not /app?section=...) so the

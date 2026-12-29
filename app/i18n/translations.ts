@@ -5,6 +5,7 @@ import { productPageTranslations } from "./translations-product-page";
 import { plansTranslations } from "./translations-plans";
 import { feedbackTranslations } from "./translations-feedback";
 import { recommendedTranslations } from "./translations-recommended";
+import { channelsTranslations } from "./translations-channels";
 
 // Nested dictionaries, one namespace per page/area. Add namespaces here as
 // more pages are translated - en must always have every key; other locales
@@ -83,6 +84,21 @@ export const translations: Record<Locale, Record<string, any>> = {
       languageOptionFr: "French (Français)",
       languageOptionIt: "Italian (Italiano)",
       toastSaved: "Settings saved",
+      channelsHeading: "Channels",
+      channelsIntro: "Turn the features on the Channels page on or off for your store.",
+      channel_seo: "SEO rich snippets",
+      channel_seoLabel: "Add structured data for your posts",
+      channel_seoDetails: "Helps search engines and AI assistants understand the images in your feeds.",
+      channel_embed: "Embed code",
+      channel_embedLabel: "Allow embedded feeds",
+      channel_embedDetails: "When off, feeds added with the embed code stop showing on your store.",
+      channel_email: "Email snippet",
+      channel_emailLabel: "Allow the email snippet",
+      channel_emailDetails: "When off, the email HTML tool is hidden. Emails you already sent keep their images.",
+      channel_api: "Feed API",
+      channel_apiLabel: "Allow Feed API requests",
+      channel_apiDetails: "When off, requests with your API key are refused until you turn it back on.",
+      channelLocked: "Available on the {plan} plan.",
     },
     customMedia: {
       pageTitle: "Custom media",
@@ -422,6 +438,21 @@ export const translations: Record<Locale, Record<string, any>> = {
       languageOptionFr: "Französisch (Français)",
       languageOptionIt: "Italienisch (Italiano)",
       toastSaved: "Einstellungen gespeichert",
+      channelsHeading: "Kanäle",
+      channelsIntro: "Schalte die Funktionen der Kanäle-Seite für deinen Shop ein oder aus.",
+      channel_seo: "SEO-Rich-Snippets",
+      channel_seoLabel: "Strukturierte Daten für deine Beiträge hinzufügen",
+      channel_seoDetails: "Hilft Suchmaschinen und KI-Assistenten, die Bilder in deinen Feeds zu verstehen.",
+      channel_embed: "Einbettungscode",
+      channel_embedLabel: "Eingebettete Feeds erlauben",
+      channel_embedDetails: "Wenn aus, werden per Einbettungscode hinzugefügte Feeds in deinem Shop nicht mehr angezeigt.",
+      channel_email: "E-Mail-Snippet",
+      channel_emailLabel: "E-Mail-Snippet erlauben",
+      channel_emailDetails: "Wenn aus, wird das E-Mail-HTML-Tool ausgeblendet. Bereits gesendete E-Mails behalten ihre Bilder.",
+      channel_api: "Feed-API",
+      channel_apiLabel: "Feed-API-Anfragen erlauben",
+      channel_apiDetails: "Wenn aus, werden Anfragen mit deinem API-Schlüssel abgelehnt, bis du sie wieder einschaltest.",
+      channelLocked: "Im {plan}-Plan verfügbar.",
     },
     customMedia: {
       pageTitle: "Eigene Medien",
@@ -761,6 +792,21 @@ export const translations: Record<Locale, Record<string, any>> = {
       languageOptionFr: "Francés (Français)",
       languageOptionIt: "Italiano",
       toastSaved: "Configuración guardada",
+      channelsHeading: "Canales",
+      channelsIntro: "Activa o desactiva las funciones de la página Canales para tu tienda.",
+      channel_seo: "Fragmentos enriquecidos SEO",
+      channel_seoLabel: "Añadir datos estructurados a tus publicaciones",
+      channel_seoDetails: "Ayuda a los buscadores y asistentes de IA a entender las imágenes de tus feeds.",
+      channel_embed: "Código para insertar",
+      channel_embedLabel: "Permitir feeds insertados",
+      channel_embedDetails: "Si está desactivado, los feeds añadidos con el código para insertar dejan de mostrarse en tu tienda.",
+      channel_email: "Fragmento para email",
+      channel_emailLabel: "Permitir el fragmento para email",
+      channel_emailDetails: "Si está desactivado, la herramienta de HTML para email se oculta. Los emails ya enviados conservan sus imágenes.",
+      channel_api: "API del feed",
+      channel_apiLabel: "Permitir solicitudes a la API del feed",
+      channel_apiDetails: "Si está desactivado, las solicitudes con tu clave de API se rechazan hasta que lo vuelvas a activar.",
+      channelLocked: "Disponible en el plan {plan}.",
     },
     customMedia: {
       pageTitle: "Contenido propio",
@@ -1100,6 +1146,21 @@ export const translations: Record<Locale, Record<string, any>> = {
       languageOptionFr: "Français",
       languageOptionIt: "Italien (Italiano)",
       toastSaved: "Paramètres enregistrés",
+      channelsHeading: "Canaux",
+      channelsIntro: "Activez ou désactivez les fonctionnalités de la page Canaux pour votre boutique.",
+      channel_seo: "Extraits enrichis SEO",
+      channel_seoLabel: "Ajouter des données structurées à vos publications",
+      channel_seoDetails: "Aide les moteurs de recherche et les assistants IA à comprendre les images de vos flux.",
+      channel_embed: "Code d'intégration",
+      channel_embedLabel: "Autoriser les flux intégrés",
+      channel_embedDetails: "Désactivé, les flux ajoutés avec le code d'intégration ne s'affichent plus sur votre boutique.",
+      channel_email: "Extrait pour e-mail",
+      channel_emailLabel: "Autoriser l'extrait pour e-mail",
+      channel_emailDetails: "Désactivé, l'outil HTML pour e-mail est masqué. Les e-mails déjà envoyés gardent leurs images.",
+      channel_api: "API du flux",
+      channel_apiLabel: "Autoriser les requêtes à l'API du flux",
+      channel_apiDetails: "Désactivé, les requêtes avec votre clé d'API sont refusées jusqu'à ce que vous le réactiviez.",
+      channelLocked: "Disponible avec le plan {plan}.",
     },
     customMedia: {
       pageTitle: "Médias personnalisés",
@@ -1438,6 +1499,21 @@ export const translations: Record<Locale, Record<string, any>> = {
       languageOptionFr: "Francese (Français)",
       languageOptionIt: "Italiano",
       toastSaved: "Impostazioni salvate",
+      channelsHeading: "Canali",
+      channelsIntro: "Attiva o disattiva le funzioni della pagina Canali per il tuo negozio.",
+      channel_seo: "Rich snippet SEO",
+      channel_seoLabel: "Aggiungi dati strutturati ai tuoi post",
+      channel_seoDetails: "Aiuta motori di ricerca e assistenti IA a capire le immagini dei tuoi feed.",
+      channel_embed: "Codice di incorporamento",
+      channel_embedLabel: "Consenti feed incorporati",
+      channel_embedDetails: "Se disattivato, i feed aggiunti con il codice di incorporamento non vengono più mostrati nel negozio.",
+      channel_email: "Snippet per email",
+      channel_emailLabel: "Consenti lo snippet per email",
+      channel_emailDetails: "Se disattivato, lo strumento HTML per email è nascosto. Le email già inviate mantengono le immagini.",
+      channel_api: "API del feed",
+      channel_apiLabel: "Consenti richieste all'API del feed",
+      channel_apiDetails: "Se disattivato, le richieste con la tua chiave API vengono rifiutate finché non lo riattivi.",
+      channelLocked: "Disponibile con il piano {plan}.",
     },
     customMedia: {
       pageTitle: "Contenuti personalizzati",
@@ -1724,4 +1800,5 @@ for (const locale of Object.keys(feedbackTranslations) as Locale[]) {
 }
 for (const locale of Object.keys(recommendedTranslations) as Locale[]) {
   Object.assign(translations[locale], recommendedTranslations[locale]);
+  Object.assign(translations[locale], channelsTranslations[locale]);
 }

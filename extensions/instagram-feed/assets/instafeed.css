@@ -174,11 +174,41 @@
   break-inside: avoid;
   margin-bottom: var(--instafeed-gap);
 }
+/* Posts of different heights: most photos share one shape, so their own
+   shape would look like a grid. A repeating mix of shapes (same order as
+   the editor preview), cropped to fill. Circle posts stay round. */
 .instafeed-masonry .instafeed-item > img,
 .instafeed-masonry .instafeed-item > video,
 .instafeed-masonry .instafeed-item > a > img {
-  aspect-ratio: auto;
   height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
+.instafeed-masonry .instafeed-item:nth-child(7n + 2) > img,
+.instafeed-masonry .instafeed-item:nth-child(7n + 2) > video,
+.instafeed-masonry .instafeed-item:nth-child(7n + 2) > a > img,
+.instafeed-masonry .instafeed-item:nth-child(7n + 5) > img,
+.instafeed-masonry .instafeed-item:nth-child(7n + 5) > video,
+.instafeed-masonry .instafeed-item:nth-child(7n + 5) > a > img {
+  aspect-ratio: 2 / 3;
+}
+.instafeed-masonry .instafeed-item:nth-child(7n + 3) > img,
+.instafeed-masonry .instafeed-item:nth-child(7n + 3) > video,
+.instafeed-masonry .instafeed-item:nth-child(7n + 3) > a > img,
+.instafeed-masonry .instafeed-item:nth-child(7n + 6) > img,
+.instafeed-masonry .instafeed-item:nth-child(7n + 6) > video,
+.instafeed-masonry .instafeed-item:nth-child(7n + 6) > a > img {
+  aspect-ratio: 1 / 1;
+}
+.instafeed-masonry .instafeed-item:nth-child(7n + 4) > img,
+.instafeed-masonry .instafeed-item:nth-child(7n + 4) > video,
+.instafeed-masonry .instafeed-item:nth-child(7n + 4) > a > img {
+  aspect-ratio: 3 / 4;
+}
+.instafeed-widget.instafeed-shape-circle .instafeed-masonry .instafeed-item > img,
+.instafeed-widget.instafeed-shape-circle .instafeed-masonry .instafeed-item > video,
+.instafeed-widget.instafeed-shape-circle .instafeed-masonry .instafeed-item > a > img {
+  aspect-ratio: 1 / 1;
 }
 
 /* Collage: pages with a big post in the centre and small posts on both
@@ -793,6 +823,11 @@
 .instafeed-marquee {
   position: relative;
   overflow: hidden;
+  width: 100%;
+  min-width: 0;
+  /* The row's width comes from the page, never from its (very wide) moving
+     track: posts are sized from it with container units below. */
+  container-type: inline-size;
 }
 .instafeed-marquee-track {
   display: flex;
@@ -802,8 +837,9 @@
 }
 .instafeed-marquee-track > * {
   flex: 0 0 auto;
-  width: var(--instafeed-mq-w, 240px);
-  margin-right: var(--instafeed-gap);
+  width: 240px; /* browsers without container units */
+  width: calc((100cqw - var(--instafeed-gap, 8px) * (var(--instafeed-mq-cols, 4) - 1)) / var(--instafeed-mq-cols, 4));
+  margin-right: var(--instafeed-gap, 8px);
 }
 .instafeed-marquee.is-reverse .instafeed-marquee-track {
   animation-direction: reverse;

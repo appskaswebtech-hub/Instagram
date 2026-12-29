@@ -462,6 +462,9 @@ function Dots({ count, active = 0, onSelect }: { count: number; active?: number;
 }
 
 // Layouts whose posts can show their caption underneath (same as the storefront).
+// Masonry's repeating mix of post shapes (same order as instafeed.css).
+const MASONRY_RATIOS = ["4 / 5", "2 / 3", "1 / 1", "3 / 4", "2 / 3", "1 / 1", "4 / 5"];
+
 export const CAPTION_LAYOUTS = new Set(["grid", "slider", "marquee", "masonry", "stories", "stacked", "shop_grid", "shop_slider"]);
 
 function ProfileCard({
@@ -585,12 +588,13 @@ export default function FeedPreview({
       transition: "transform 350ms ease",
     };
   };
-  const tile = (post: PreviewPost, style?: CSSProperties, natural?: boolean) => {
+  const tile = (post: PreviewPost, style?: CSSProperties, natural?: boolean, ownRatio?: string) => {
+    const tileRatio = ownRatio ?? ratio;
     if (withCaption && post.caption) {
       // The layout style moves to a wrapper; the caption sits under the image.
       return (
         <div key={post.key} style={{ minWidth: 0, ...style }}>
-          <Tile post={post} ratio={ratio} radius={radius} fit={settings.postFit} natural={natural} showCounts={settings.showCounts} />
+          <Tile post={post} ratio={tileRatio} radius={radius} fit={settings.postFit} natural={natural} showCounts={settings.showCounts} />
           <p
             style={{
               margin: "6px 2px 0",
@@ -609,7 +613,7 @@ export default function FeedPreview({
       );
     }
     return (
-      <Tile key={post.key} post={post} ratio={ratio} radius={radius} fit={settings.postFit} natural={natural} style={style} showCounts={settings.showCounts} />
+      <Tile key={post.key} post={post} ratio={tileRatio} radius={radius} fit={settings.postFit} natural={natural} style={style} showCounts={settings.showCounts} />
     );
   };
 
@@ -714,8 +718,10 @@ export default function FeedPreview({
       case "masonry":
         body = (
           <div style={{ columnCount: Math.max(1, Math.min(cols, shown.length)), columnGap: gap }}>
-            {shown.map((post) =>
-              tile(post, { breakInside: "avoid", marginBottom: gap }, true),
+            {/* Posts of different heights, like the storefront (most photos
+                share one shape, so their own shape would look like a grid). */}
+            {shown.map((post, i) =>
+              tile(post, { breakInside: "avoid", marginBottom: gap }, false, isCircle ? ratio : MASONRY_RATIOS[i % MASONRY_RATIOS.length]),
             )}
           </div>
         );
