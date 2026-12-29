@@ -218,6 +218,10 @@ async function main() {
         \`embedEnabled\` BOOLEAN NOT NULL DEFAULT true,
         \`emailEnabled\` BOOLEAN NOT NULL DEFAULT true,
         \`apiEnabled\` BOOLEAN NOT NULL DEFAULT true,
+        \`bioEnabled\` BOOLEAN NOT NULL DEFAULT false,
+        \`bioFeedId\` VARCHAR(191) NULL,
+        \`bioTitle\` VARCHAR(120) NULL,
+        \`bioStoreUrl\` VARCHAR(255) NULL,
         \`apiKeyHash\` VARCHAR(64) NULL,
         \`apiKeyHint\` VARCHAR(8) NULL,
         \`updatedAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
@@ -232,6 +236,10 @@ async function main() {
     ["embedEnabled", "BOOLEAN NOT NULL DEFAULT true"],
     ["emailEnabled", "BOOLEAN NOT NULL DEFAULT true"],
     ["apiEnabled", "BOOLEAN NOT NULL DEFAULT true"],
+    ["bioEnabled", "BOOLEAN NOT NULL DEFAULT false"],
+    ["bioFeedId", "VARCHAR(191) NULL"],
+    ["bioTitle", "VARCHAR(120) NULL"],
+    ["bioStoreUrl", "VARCHAR(255) NULL"],
   ]) {
     if (!(await columnExists("ChannelSettings", column))) {
       await run(

@@ -99,6 +99,9 @@ export const translations: Record<Locale, Record<string, any>> = {
       channel_apiLabel: "Allow Feed API requests",
       channel_apiDetails: "When off, requests with your API key are refused until you turn it back on.",
       channelLocked: "Available on the {plan} plan.",
+      channel_bio: "Link-in-bio page",
+      channel_bioLabel: "Show the link-in-bio page",
+      channel_bioDetails: "When off, your link-in-bio address shows a “not available” message.",
     },
     customMedia: {
       pageTitle: "Custom media",
@@ -453,6 +456,9 @@ export const translations: Record<Locale, Record<string, any>> = {
       channel_apiLabel: "Feed-API-Anfragen erlauben",
       channel_apiDetails: "Wenn aus, werden Anfragen mit deinem API-Schlüssel abgelehnt, bis du sie wieder einschaltest.",
       channelLocked: "Im {plan}-Plan verfügbar.",
+      channel_bio: "Link-in-Bio-Seite",
+      channel_bioLabel: "Link-in-Bio-Seite anzeigen",
+      channel_bioDetails: "Wenn aus, zeigt deine Link-in-Bio-Adresse „nicht verfügbar“.",
     },
     customMedia: {
       pageTitle: "Eigene Medien",
@@ -807,6 +813,9 @@ export const translations: Record<Locale, Record<string, any>> = {
       channel_apiLabel: "Permitir solicitudes a la API del feed",
       channel_apiDetails: "Si está desactivado, las solicitudes con tu clave de API se rechazan hasta que lo vuelvas a activar.",
       channelLocked: "Disponible en el plan {plan}.",
+      channel_bio: "Página de enlace en la bio",
+      channel_bioLabel: "Mostrar la página de enlace en la bio",
+      channel_bioDetails: "Si está desactivado, tu dirección de enlace en la bio muestra «no disponible».",
     },
     customMedia: {
       pageTitle: "Contenido propio",
@@ -1161,6 +1170,9 @@ export const translations: Record<Locale, Record<string, any>> = {
       channel_apiLabel: "Autoriser les requêtes à l'API du flux",
       channel_apiDetails: "Désactivé, les requêtes avec votre clé d'API sont refusées jusqu'à ce que vous le réactiviez.",
       channelLocked: "Disponible avec le plan {plan}.",
+      channel_bio: "Page lien en bio",
+      channel_bioLabel: "Afficher la page lien en bio",
+      channel_bioDetails: "Désactivé, votre adresse lien en bio affiche « non disponible ».",
     },
     customMedia: {
       pageTitle: "Médias personnalisés",
@@ -1514,6 +1526,9 @@ export const translations: Record<Locale, Record<string, any>> = {
       channel_apiLabel: "Consenti richieste all'API del feed",
       channel_apiDetails: "Se disattivato, le richieste con la tua chiave API vengono rifiutate finché non lo riattivi.",
       channelLocked: "Disponibile con il piano {plan}.",
+      channel_bio: "Pagina link in bio",
+      channel_bioLabel: "Mostra la pagina link in bio",
+      channel_bioDetails: "Se disattivato, il tuo indirizzo link in bio mostra «non disponibile».",
     },
     customMedia: {
       pageTitle: "Contenuti personalizzati",

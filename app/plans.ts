@@ -79,6 +79,7 @@ export const CHANNEL_PLANS = {
   seo: "basic",
   email: "basic",
   api: "pro",
+  bio: "basic",
 } as const satisfies Record<string, PlanHandle>;
 export type Channel = keyof typeof CHANNEL_PLANS;
 

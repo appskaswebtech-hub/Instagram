@@ -12,7 +12,15 @@ import { resolveMediaUrl } from "../uploads.server";
 import { getYouTubeThumbnailUrl } from "../youtube";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import { CHANNEL_PLANS, canUseChannel, type Channel } from "../plans";
-import { createApiKey, getChannelSettings, revokeApiKey, setSeoEnabled } from "../channels.server";
+import {
+  bioHandle,
+  createApiKey,
+  getChannelSettings,
+  revokeApiKey,
+  saveBioSettings,
+  setChannelEnabled,
+  setSeoEnabled,
+} from "../channels.server";
 import PlanBadge from "../components/PlanBadge";
 import PageFooter from "../components/PageFooter";
 import styles from "../styles/channels.module.css";
@@ -22,6 +30,18 @@ import channelsStyles from "../styles/channels.module.css?inline";
 // Each card's plan is in CHANNEL_PLANS (app/plans.ts).
 
 const EMAIL_MAX_POSTS = 9;
+
+type AdminGraphql = { graphql: (query: string) => Promise<Response> };
+
+/** The store's primary domain (for links back to the store). */
+function primaryDomainUrl(admin: AdminGraphql) {
+  return admin
+    .graphql(`#graphql
+      query ChannelsShopUrl { shop { primaryDomain { url } } }`)
+    .then((res) => res.json())
+    .then((json: { data?: { shop?: { primaryDomain?: { url?: string } } } }) => json.data?.shop?.primaryDomain?.url ?? null)
+    .catch(() => null);
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session, admin } = await authenticate.admin(request);
@@ -34,12 +54,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     getInstagramAccount(shop),
     getInstagramPosts(shop),
     getVisibleCustomMedia(shop),
-    admin
-      .graphql(`#graphql
-        query ChannelsShopUrl { shop { primaryDomain { url } } }`)
-      .then((res) => res.json())
-      .then((json: { data?: { shop?: { primaryDomain?: { url?: string } } } }) => json.data?.shop?.primaryDomain?.url)
-      .catch(() => null),
+    primaryDomainUrl(admin),
   ]);
   const shopUrl = storeUrl || `https://${shop}`;
   // Latest posts for the email snippet: uploaded media, then Instagram (same
@@ -73,7 +88,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ) as Record<Channel, boolean>,
     seoEnabled: channels.seoEnabled,
     // Settings > Channels switches (SEO's is the card's own switch).
-    enabled: { seo: true, embed: channels.embedEnabled, email: channels.emailEnabled, api: channels.apiEnabled } as Record<Channel, boolean>,
+    enabled: {
+      seo: true,
+      bio: true,
+      embed: channels.embedEnabled,
+      email: channels.emailEnabled,
+      api: channels.apiEnabled,
+    } as Record<Channel, boolean>,
+    // Link-in-bio page (its switch is on its card, like SEO's).
+    bio: {
+      enabled: channels.bioEnabled,
+      feedId: channels.bioFeedId,
+      title: channels.bioTitle,
+      url: `${(process.env.SHOPIFY_APP_URL || "").replace(/\/$/, "")}/bio/${bioHandle(shop)}`,
+    },
     apiKeyHint: channels.apiKeyHint,
     feeds: feeds.map((feed) => ({ id: feed.id, name: feed.name, isDefault: feed.isDefault })),
     username: account?.username ?? null,
@@ -84,7 +112,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { session } = await authenticate.admin(request);
+  const { session, admin } = await authenticate.admin(request);
   const shop = session.shop;
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
@@ -95,6 +123,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const enabled = form.get("enabled") === "true";
     await setSeoEnabled(shop, enabled);
     return { ok: true as const, intent, enabled };
+  }
+  if (intent === "bio" || intent === "bioSave") {
+    if (!canUseChannel("bio", plan)) return { ok: false as const, locked: true as const };
+    const current = await getChannelSettings(shop);
+    const feeds = await listFeeds(shop);
+    const requested = intent === "bioSave" ? String(form.get("feedId") ?? "") : current.bioFeedId ?? "";
+    // Only this shop's feeds (none = its default feed).
+    const feedId = feeds.some((feed) => feed.id === requested) ? requested : null;
+    await saveBioSettings(shop, {
+      feedId,
+      title: intent === "bioSave" ? String(form.get("title") ?? "") : current.bioTitle,
+      storeUrl: (await primaryDomainUrl(admin)) ?? current.bioStoreUrl,
+    });
+    if (intent === "bio") {
+      const enabled = form.get("enabled") === "true";
+      await setChannelEnabled(shop, "bio", enabled);
+      return { ok: true as const, intent, enabled };
+    }
+    return { ok: true as const, intent };
   }
   if (intent === "createKey") {
     if (!canUseChannel("api", plan)) return { ok: false as const, locked: true as const };
@@ -156,6 +203,12 @@ function embedCode(appUrl: string, feedId: string) {
 }
 
 const ICONS: Record<Channel, ReactNode> = {
+  bio: (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+      <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+      <path d="M9.5 7h5M9 11h2.5v2.5H9zM12.5 11H15v2.5h-2.5zM9 15h2.5v2.5H9zM12.5 15H15v2.5h-2.5z" />
+    </svg>
+  ),
   seo: (
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <circle cx="11" cy="11" r="6.5" />
@@ -194,11 +247,15 @@ export default function Channels() {
   const defaultFeed = data.feeds.find((feed) => feed.isDefault) ?? data.feeds[0];
   const [embedFeed, setEmbedFeed] = useState(defaultFeed?.id ?? "");
   const [newKey, setNewKey] = useState<string | null>(null);
+  const [bioFeed, setBioFeed] = useState(data.bio.feedId ?? defaultFeed?.id ?? "");
+  const [bioTitle, setBioTitle] = useState(data.bio.title);
 
   useEffect(() => {
     const result = fetcher.data;
     if (!result?.ok) return;
     if (result.intent === "seo") shopify.toast.show(result.enabled ? t.seoToastOn : t.seoToastOff);
+    if (result.intent === "bio") shopify.toast.show(result.enabled ? t.bioToastOn : t.bioToastOff);
+    if (result.intent === "bioSave") shopify.toast.show(t.bioSaved);
     if (result.intent === "createKey") {
       setNewKey("key" in result ? (result.key ?? null) : null);
       shopify.toast.show(t.apiCreated);
@@ -236,6 +293,7 @@ export default function Channels() {
   const apiExample = `curl -H "Authorization: Bearer ${newKey ?? "YOUR_API_KEY"}" \\\n  "${data.appUrl}/api/v1/posts${defaultFeed ? `?feed=${defaultFeed.id}` : ""}"`;
 
   const seoOn = fetcher.formData?.get("intent") === "seo" ? fetcher.formData.get("enabled") === "true" : data.seoEnabled;
+  const bioOn = fetcher.formData?.get("intent") === "bio" ? fetcher.formData.get("enabled") === "true" : data.bio.enabled;
   // The page reloads its data after each action, so apiKeyHint is current.
   const hasKey = Boolean(newKey) || Boolean(data.apiKeyHint);
 
@@ -304,6 +362,79 @@ export default function Channels() {
                 {seoOn ? t.seoOn : t.seoOff}
               </label>
               <span className={styles.note}>{t.seoHelp}</span>
+            </>,
+          )}
+
+          {card(
+            "bio",
+            t.bioTitle,
+            t.bioDesc,
+            <>
+              <label className={styles.switch}>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={bioOn}
+                  disabled={busy}
+                  onChange={(event) =>
+                    fetcher.submit({ intent: "bio", enabled: String(event.currentTarget.checked) }, { method: "post" })
+                  }
+                />
+                {bioOn ? t.seoOn : t.seoOff}
+              </label>
+              <button type="button" className={styles.button} onClick={() => toggle("bio")}>
+                {open === "bio" ? t.hide : t.bioSetup}
+              </button>
+              {bioOn && (
+                <button type="button" className={styles.button} onClick={() => window.open(data.bio.url, "_blank", "noopener")}>
+                  {t.bioOpen}
+                </button>
+              )}
+            </>,
+            <>
+              <div className={styles.field}>
+                <span className={styles.label}>{t.bioLink}</span>
+                <div className={styles.keyBox}>{data.bio.url}</div>
+                <div className={styles.actions}>
+                  <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => copy(data.bio.url, t.bioCopied)}>
+                    {t.bioCopy}
+                  </button>
+                  <button type="button" className={styles.button} onClick={() => window.open(data.bio.url, "_blank", "noopener")}>
+                    {t.bioOpen}
+                  </button>
+                  {!bioOn && <span className={styles.note}>{t.bioOffNote}</span>}
+                </div>
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="bio-feed">{t.embedFeed}</label>
+                <select id="bio-feed" className={styles.select} value={bioFeed} onChange={(event) => setBioFeed(event.currentTarget.value)}>
+                  {data.feeds.map((feed) => (
+                    <option key={feed.id} value={feed.id}>{feed.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="bio-title">{t.bioPageTitle}</label>
+                <input
+                  id="bio-title"
+                  className={styles.select}
+                  value={bioTitle}
+                  maxLength={120}
+                  placeholder={data.username ? `@${data.username}` : ""}
+                  onChange={(event) => setBioTitle(event.currentTarget.value)}
+                />
+              </div>
+              <div className={styles.actions}>
+                <button
+                  type="button"
+                  className={`${styles.button} ${styles.primary}`}
+                  disabled={busy}
+                  onClick={() => fetcher.submit({ intent: "bioSave", feedId: bioFeed, title: bioTitle }, { method: "post" })}
+                >
+                  {t.bioSave}
+                </button>
+              </div>
+              <p className={styles.note}>{t.bioHelp}</p>
             </>,
           )}
 

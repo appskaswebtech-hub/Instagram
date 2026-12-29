@@ -13,6 +13,11 @@ export async function getChannelSettings(shop: string) {
     embedEnabled: row?.embedEnabled ?? true,
     emailEnabled: row?.emailEnabled ?? true,
     apiEnabled: row?.apiEnabled ?? true,
+    // Link-in-bio page.
+    bioEnabled: row?.bioEnabled ?? false,
+    bioFeedId: row?.bioFeedId ?? null,
+    bioTitle: row?.bioTitle ?? "",
+    bioStoreUrl: row?.bioStoreUrl ?? null,
     apiKeyHint: row?.apiKeyHint ?? null,
     apiKeyCreatedAt: row?.apiKeyHash ? row.updatedAt : null,
   };
@@ -23,6 +28,7 @@ const SWITCH_FIELDS = {
   embed: "embedEnabled",
   email: "emailEnabled",
   api: "apiEnabled",
+  bio: "bioEnabled",
 } as const;
 export type ChannelSwitch = keyof typeof SWITCH_FIELDS;
 
@@ -65,6 +71,30 @@ export async function shopForApiKey(key: string | null | undefined) {
     select: { shop: true },
   });
   return row?.shop ?? null;
+}
+
+/** The link-in-bio page's address part for a shop ("my-store" for my-store.myshopify.com). */
+export function bioHandle(shop: string) {
+  return shop.replace(/\.myshopify\.com$/, "");
+}
+
+/** The shop a /bio/<handle> address belongs to (any shop; the page checks its switch). */
+export function shopForBioHandle(handle: string | undefined) {
+  const clean = String(handle ?? "").toLowerCase();
+  return /^[a-z0-9][a-z0-9-]{0,60}$/.test(clean) ? `${clean}.myshopify.com` : null;
+}
+
+/** Link-in-bio page: which feed it shows, its title and the store address for product links. */
+export async function saveBioSettings(
+  shop: string,
+  values: { feedId: string | null; title: string; storeUrl: string | null },
+) {
+  const data = {
+    bioFeedId: values.feedId,
+    bioTitle: values.title.trim().slice(0, 120) || null,
+    bioStoreUrl: values.storeUrl ? values.storeUrl.slice(0, 255) : null,
+  };
+  await prisma.channelSettings.upsert({ where: { shop }, create: { shop, ...data }, update: data });
 }
 
 export async function deleteChannelSettings(shop: string) {

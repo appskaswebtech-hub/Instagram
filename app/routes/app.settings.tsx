@@ -43,7 +43,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       mediaSource: normalizeMediaSource(feed?.mediaSource),
     },
     // Channels section: each channel's switch, and whether the plan has it.
-    channels: (["seo", "embed", "email", "api"] as Channel[]).map((channel) => ({
+    channels: (["seo", "bio", "embed", "email", "api"] as Channel[]).map((channel) => ({
       channel,
       enabled: channel === "seo" ? channelSettings.seoEnabled : channelSettings[`${channel}Enabled`],
       unlocked: canUseChannel(channel, plan),
@@ -97,6 +97,7 @@ const CHANNEL_ICONS: Record<Channel, string> = {
   embed: "m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14",
   email: "M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3.5 6l8.5 7 8.5-7",
   api: "M8 19a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM11 12l9-9M16 7l3 3M14 9l2 2",
+  bio: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
 };
 
 function SettingRow({
