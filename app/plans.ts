@@ -83,6 +83,13 @@ export const CHANNEL_PLANS = {
 } as const satisfies Record<string, PlanHandle>;
 export type Channel = keyof typeof CHANNEL_PLANS;
 
+/** Settings > Reviews (star ratings on tagged products): lowest plan. */
+export const REVIEWS_PLAN: PlanHandle = "pro";
+
+export function canUseReviews(plan: string | null | undefined): boolean {
+  return PLAN_RANK[normalizePlan(plan)] >= PLAN_RANK[REVIEWS_PLAN];
+}
+
 export function canUseChannel(channel: Channel, plan: string | null | undefined): boolean {
   return PLAN_RANK[normalizePlan(plan)] >= PLAN_RANK[CHANNEL_PLANS[channel]];
 }

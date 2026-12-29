@@ -696,6 +696,31 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.pvRating {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px !important;
+  font-size: 11px;
+  line-height: 1;
+  color: #6d7175;
+}
+.pvStars {
+  position: relative;
+  display: inline-block;
+  color: #d9d9d9;
+  font-size: 12px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.pvStars span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  color: #f5a623;
+  white-space: nowrap;
+}
 .pvPrice {
   margin-top: 2px !important;
   font-size: var(--p-price-size);

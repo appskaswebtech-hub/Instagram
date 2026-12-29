@@ -29,7 +29,8 @@ import {
 } from "../components/EditorControls";
 import PlanBadge from "../components/PlanBadge";
 import { getCachedPlanHandle } from "../plan-limits.server";
-import { canUseProFeatures } from "../plans";
+import { canUseProFeatures, canUseReviews } from "../plans";
+import { getChannelSettings } from "../channels.server";
 import { interpolate } from "../i18n/format";
 import styles from "../styles/product-popup.module.css";
 import popupStyles from "../styles/product-popup.module.css?inline";
@@ -107,6 +108,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }
   }
 
+  const [plan, { reviewsEnabled }] = await Promise.all([getCachedPlanHandle(shop), getChannelSettings(shop)]);
   return {
     settings: saved ?? defaultPopupSettings(),
     preview: {
@@ -121,7 +123,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     },
     t: getDictionary(locale, "popup"),
     tp: getDictionary(locale, "plans"),
-    pro: canUseProFeatures(await getCachedPlanHandle(shop)),
+    pro: canUseProFeatures(plan),
+    // Settings > Reviews on: the preview shows sample star ratings.
+    showReviews: reviewsEnabled && canUseReviews(plan),
     locale,
   };
 };
@@ -209,7 +213,7 @@ function formatMoney(amount: string, currencyCode: string, locale: string) {
 
 export default function ProductTaggingEditor() {
   const data = useLoaderData<typeof loader>();
-  const { t, tp, preview, locale } = data;
+  const { t, tp, preview, locale, showReviews } = data;
   const shopify = useAppBridge();
   const navigate = useNavigate();
   const fetcher = useFetcher<typeof action>();
@@ -522,6 +526,7 @@ export default function ProductTaggingEditor() {
             settings={settings}
             device={device}
             preview={preview}
+            showReviews={showReviews}
             t={t}
             locale={locale}
             selected={selected}
@@ -562,12 +567,19 @@ export default function ProductTaggingEditor() {
 
 // ---------- Preview ----------
 
+// Popup preview: sample star ratings ([rating, count]) when Show reviews is on.
+const SAMPLE_RATINGS: [number, number][] = [
+  [4.6, 128],
+  [4.8, 54],
+];
+
 type PreviewData = ReturnType<typeof useLoaderData<typeof loader>>["preview"];
 
 function PopupPreview({
   settings: s,
   device,
   preview,
+  showReviews,
   t,
   locale,
   selected,
@@ -577,6 +589,7 @@ function PopupPreview({
   settings: PopupDeviceSettings;
   device: Device;
   preview: PreviewData;
+  showReviews: boolean;
   t: T;
   locale: string;
   selected: NodeId | null;
@@ -687,6 +700,15 @@ function PopupPreview({
                         <Pick id="name" label={index === 0}>
                           <p className={styles.pvName}>{p.title}</p>
                         </Pick>
+                        {showReviews && (
+                          // Sample rating (the storefront shows the real one).
+                          <p className={styles.pvRating} aria-hidden="true">
+                            <span className={styles.pvStars}>
+                              ★★★★★<span style={{ width: `${(SAMPLE_RATINGS[index % 2][0] / 5) * 100}%` }}>★★★★★</span>
+                            </span>
+                            {SAMPLE_RATINGS[index % 2][0].toFixed(1)} ({SAMPLE_RATINGS[index % 2][1]})
+                          </p>
+                        )}
                         {s.priceShow && priceNode(p, index)}
                         {(s.cartShow || s.viewShow) && (
                           <div className={styles.pvActions}>

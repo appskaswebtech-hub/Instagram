@@ -20,6 +20,7 @@ import { storefrontCustomMedia, storefrontInstagramPost, withProductTags } from 
 import { normalizeLocale } from "./i18n/locales";
 import { getPopupSettings } from "./popup-settings.server";
 import { getChannelSettings } from "./channels.server";
+import { getProductRatings } from "./reviews.server";
 import {
   ADVANCED_DEFAULTS,
   ALL_LAYOUTS,
@@ -28,6 +29,7 @@ import {
   canUseChannel,
   canUseLayout,
   canUseProFeatures,
+  canUseReviews,
   layoutForPlan,
 } from "./plans";
 
@@ -231,6 +233,20 @@ export async function buildStorefrontPayload(
     [...posts, ...(mobileOnly ?? []).filter((post) => !desktopIds.has(post.id))],
     canTagProducts,
   );
+  // Settings > Reviews: star ratings from the shop's reviews app (Shopify's
+  // standard reviews.rating / reviews.rating_count product metafields).
+  if (canTagProducts && channels.reviewsEnabled && canUseReviews(planHandle)) {
+    const ratings = await getProductRatings(
+      shop,
+      tagged.flatMap((post) => post.products.map((product) => product.id)),
+    );
+    for (const post of tagged) {
+      post.products = post.products.map((product) => {
+        const found = ratings.get(product.id);
+        return found ? { ...product, rating: found.rating, ratingCount: found.count } : product;
+      });
+    }
+  }
   const taggedById = new Map(tagged.map((post) => [post.id, post]));
   const postsWithProducts = posts.map((post) => taggedById.get(post.id)!);
   const mobilePosts = mobileOnly ? mobileOnly.map((post) => taggedById.get(post.id)!) : null;

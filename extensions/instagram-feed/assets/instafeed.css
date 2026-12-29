@@ -1548,6 +1548,34 @@
   overflow: hidden;
 }
 .instafeed-card-title:hover { text-decoration: underline; }
+/* Settings > Reviews: star rating under the product name. */
+.instafeed-card-rating {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1;
+  color: #555;
+}
+.instafeed-stars {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  color: #d9d9d9;
+  font-size: 13px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.instafeed-stars-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  color: var(--instafeed-star-color, #f5a623);
+  white-space: nowrap;
+}
+.instafeed-rating-text { white-space: nowrap; }
 .instafeed-card-price {
   margin: 3px 0 0;
   font-size: 13px;

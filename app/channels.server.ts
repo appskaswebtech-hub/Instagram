@@ -18,6 +18,8 @@ export async function getChannelSettings(shop: string) {
     bioFeedId: row?.bioFeedId ?? null,
     bioTitle: row?.bioTitle ?? "",
     bioStoreUrl: row?.bioStoreUrl ?? null,
+    // Settings > Reviews: star ratings on tagged products (off until turned on).
+    reviewsEnabled: row?.reviewsEnabled ?? false,
     apiKeyHint: row?.apiKeyHint ?? null,
     apiKeyCreatedAt: row?.apiKeyHash ? row.updatedAt : null,
   };
@@ -39,6 +41,12 @@ export function isChannelSwitch(value: unknown): value is ChannelSwitch {
 /** Settings > Channels (and the SEO card's switch): turn a channel on or off. */
 export async function setChannelEnabled(shop: string, channel: ChannelSwitch, enabled: boolean) {
   const data = { [SWITCH_FIELDS[channel]]: enabled };
+  await prisma.channelSettings.upsert({ where: { shop }, create: { shop, ...data }, update: data });
+}
+
+/** Settings > Reviews switch. */
+export async function setReviewsEnabled(shop: string, enabled: boolean) {
+  const data = { reviewsEnabled: enabled };
   await prisma.channelSettings.upsert({ where: { shop }, create: { shop, ...data }, update: data });
 }
 

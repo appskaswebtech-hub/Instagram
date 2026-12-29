@@ -13,7 +13,16 @@ import { normalizeLocale } from "../i18n/locales";
 // products, each linking to the product on the store.
 const MAX_POSTS = 60;
 
-type BioProduct = { title: string; price: string; currencyCode: string; imageUrl: string | null; url: string };
+type BioProduct = {
+  title: string;
+  price: string;
+  currencyCode: string;
+  imageUrl: string | null;
+  url: string;
+  // Settings > Reviews (only when on and the plan has it).
+  rating: number | null;
+  ratingCount: number | null;
+};
 type BioPost = {
   id: string;
   image: string;
@@ -46,6 +55,8 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
         price: String(product.price ?? ""),
         currencyCode: String(product.currencyCode ?? "USD"),
         imageUrl: (product.imageUrl as string | null) ?? null,
+        rating: typeof product.rating === "number" ? product.rating : null,
+        ratingCount: typeof product.ratingCount === "number" ? product.ratingCount : null,
         url: `${storeUrl}/products/${encodeURIComponent(String(product.handle ?? ""))}?${utm}`,
       }));
       return {
@@ -120,6 +131,9 @@ html,body{margin:0;padding:0}
 .bio-product img{width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none}
 .bio-pname{font-weight:600;font-size:14px;margin:0 0 2px}
 .bio-price{font-size:13px;color:#6f6578;margin:0}
+.bio-rating{display:flex;align-items:center;gap:5px;margin:0 0 2px;font-size:12px;color:#6f6578;line-height:1}
+.bio-stars{position:relative;display:inline-block;color:#d9d9d9;font-size:13px;letter-spacing:1px;white-space:nowrap}
+.bio-stars span{position:absolute;top:0;left:0;overflow:hidden;color:#f5a623;white-space:nowrap}
 .bio-shop{margin-left:auto;flex:none;background:#1f1a24;color:#fff;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:600}
 .bio-actions{display:flex;gap:8px;margin-top:6px}
 .bio-link{flex:1;text-align:center;padding:11px;border-radius:10px;border:1px solid #e3d8ea;color:#1f1a24;text-decoration:none;font-weight:600;font-size:14px;background:#fff;cursor:pointer;font-family:inherit}
@@ -191,6 +205,22 @@ export default function BioPage() {
                   {product.imageUrl && <img src={product.imageUrl} alt="" />}
                   <span>
                     <p className="bio-pname">{product.title}</p>
+                    {product.rating && product.ratingCount ? (
+                      <p
+                        className="bio-rating"
+                        role="img"
+                        aria-label={t.bioRatingLabel
+                          .replace("{rating}", String(product.rating))
+                          .replace("{count}", String(product.ratingCount))}
+                      >
+                        <span className="bio-stars" aria-hidden="true">
+                          ★★★★★<span style={{ width: `${Math.min(100, (product.rating / 5) * 100)}%` }}>★★★★★</span>
+                        </span>
+                        <span aria-hidden="true">
+                          {product.rating.toFixed(1)} ({product.ratingCount})
+                        </span>
+                      </p>
+                    ) : null}
                     {product.price && <p className="bio-price">{money(product.price, product.currencyCode)}</p>}
                   </span>
                   <span className="bio-shop">{t.bioShopNow}</span>

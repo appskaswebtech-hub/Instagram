@@ -11,20 +11,25 @@ import { SUPPORTED_LOCALES } from "../i18n/locales";
 import { normalizeMediaSource } from "../media-source";
 import prisma from "../db.server";
 import PageFooter from "../components/PageFooter";
-import { getChannelSettings, isChannelSwitch, setChannelEnabled } from "../channels.server";
+import { getChannelSettings, isChannelSwitch, setChannelEnabled, setReviewsEnabled } from "../channels.server";
 import { getCachedPlanHandle } from "../plan-limits.server";
-import { CHANNEL_PLANS, canUseChannel, type Channel } from "../plans";
+import { CHANNEL_PLANS, REVIEWS_PLAN, canUseChannel, canUseReviews, type Channel } from "../plans";
+import { hasRatingDefinitions } from "../reviews.server";
+
+const TRUST_REVIEWS_URL = "https://apps.shopify.com/trust-reviews";
 import styles from "../styles/settings.module.css";
 import settingsStyles from "../styles/settings.module.css?inline";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  const { session } = await authenticate.admin(request);
-  const [feed, customCount, instagramCount, channelSettings, plan] = await Promise.all([
+  const { session, admin } = await authenticate.admin(request);
+  const [feed, customCount, instagramCount, channelSettings, plan, ratingsFound] = await Promise.all([
     getFeed(session.shop),
     prisma.customMedia.count({ where: { shop: session.shop, hidden: false } }),
     prisma.instagramPost.count({ where: { shop: session.shop, hidden: false } }),
     getChannelSettings(session.shop),
     getCachedPlanHandle(session.shop),
+    // Reviews section: has a reviews app set up Shopify's rating fields?
+    hasRatingDefinitions(admin.graphql),
   ]);
   const locale = await resolveLocale(session.shop, request);
   const t = getDictionary(locale, "settings");
@@ -49,6 +54,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       unlocked: canUseChannel(channel, plan),
       plan: CHANNEL_PLANS[channel],
     })),
+    // Reviews section (star ratings on tagged products).
+    reviews: {
+      enabled: channelSettings.reviewsEnabled,
+      unlocked: canUseReviews(plan),
+      plan: REVIEWS_PLAN,
+      ratingsFound,
+    },
     // For the "Show in your storefront" hint.
     hasCustomMedia: customCount > 0,
     hasInstagramPosts: instagramCount > 0,
@@ -58,6 +70,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
   const formData = await request.formData();
+  // Reviews section: the Show reviews switch.
+  if (formData.get("intent") === "reviews") {
+    const enabled = formData.get("enabled") === "true";
+    // Can be turned off on any plan, on only when the plan includes it.
+    if (enabled && !canUseReviews(await getCachedPlanHandle(session.shop))) return { saved: false };
+    await setReviewsEnabled(session.shop, enabled);
+    return { saved: true };
+  }
   // Channels section: one channel's switch.
   if (formData.get("intent") === "channel") {
     const channel = formData.get("channel");
@@ -160,7 +180,8 @@ function SettingRow({
 }
 
 export default function Settings() {
-  const { settings, channels, hasCustomMedia, hasInstagramPosts, t, tc } = useLoaderData<typeof loader>();
+  const { settings, channels, reviews, hasCustomMedia, hasInstagramPosts, t, tc } = useLoaderData<typeof loader>();
+  const reviewsPlanName = reviews.plan === "pro" ? "Pro" : "Basic";
   const fetcher = useFetcher<typeof action>();
   const shopify = useAppBridge();
 
@@ -222,6 +243,47 @@ export default function Settings() {
           </div>
         </header>
 
+        <div className={styles.sectionHead} id="reviews">
+          <h2>{t.reviewsSectionHeading}</h2>
+          <p>{t.reviewsSectionIntro}</p>
+        </div>
+        <div className={styles.panel}>
+          <SettingRow
+            iconPath="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"
+            heading={t.reviewsHeading}
+            label={t.reviewsLabel}
+            details={reviews.unlocked ? t.reviewsDetails : interpolate(t.channelLocked, { plan: reviewsPlanName })}
+            checked={reviews.enabled}
+            planBadge={reviews.unlocked ? undefined : reviewsPlanName}
+            onChange={() =>
+              fetcher.submit({ intent: "reviews", enabled: String(!reviews.enabled) }, { method: "POST" })
+            }
+          />
+          <div className={styles.row}>
+            <div className={styles.rowInfo}>
+              <div className={styles.rowIcon} aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6Z" />
+                  <path d="m8.5 12 2.5 2.5 4.5-5" />
+                </svg>
+              </div>
+              <div className={styles.rowCopy}>
+                <h2>{t.reviewsPoweredBy}</h2>
+                <p>{t.reviewsAppDetails}</p>
+                {reviews.ratingsFound === false && <p className={styles.sourceHint}>{t.reviewsNotFound}</p>}
+                {reviews.ratingsFound === true && <p className={styles.sourceHint}>{t.reviewsFound}</p>}
+              </div>
+            </div>
+            <s-button href={TRUST_REVIEWS_URL} target="_blank" icon="external">
+              {t.reviewsInstall}
+            </s-button>
+          </div>
+        </div>
+
+        <div className={styles.sectionHead}>
+          <h2>{t.displayHeading}</h2>
+          <p>{t.displayIntro}</p>
+        </div>
         <div className={styles.panel}>
           <div className={styles.row} id="storefront-media">
             <div className={styles.rowInfo}>

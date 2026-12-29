@@ -33,6 +33,7 @@
         shopCollection: 'Shop collection',
         collectionLabel: 'Collection',
         addToCart: 'Add to cart',
+        ratingLabel: 'Rated {rating} out of 5, {count} reviews',
         viewOriginal: 'View original',
         noPosts: 'No Instagram posts yet.',
         unableToLoad: 'Unable to load Instagram feed.',
@@ -61,6 +62,7 @@
         shopCollection: 'Kollektion ansehen',
         collectionLabel: 'Kollektion',
         addToCart: 'In den Warenkorb',
+        ratingLabel: 'Bewertet mit {rating} von 5, {count} Bewertungen',
         viewOriginal: 'Original ansehen',
         noPosts: 'Noch keine Instagram-Beiträge.',
         unableToLoad: 'Instagram-Feed konnte nicht geladen werden.',
@@ -89,6 +91,7 @@
         shopCollection: 'Ver colección',
         collectionLabel: 'Colección',
         addToCart: 'Agregar al carrito',
+        ratingLabel: 'Valoración de {rating} sobre 5, {count} reseñas',
         viewOriginal: 'Ver original',
         noPosts: 'Aún no hay publicaciones de Instagram.',
         unableToLoad: 'No se pudo cargar el feed de Instagram.',
@@ -117,6 +120,7 @@
         shopCollection: 'Voir la collection',
         collectionLabel: 'Collection',
         addToCart: 'Ajouter au panier',
+        ratingLabel: 'Noté {rating} sur 5, {count} avis',
         viewOriginal: 'Voir l\'original',
         noPosts: 'Aucune publication Instagram pour le moment.',
         unableToLoad: 'Impossible de charger le flux Instagram.',
@@ -145,6 +149,7 @@
         shopCollection: 'Vedi collezione',
         collectionLabel: 'Collezione',
         addToCart: 'Aggiungi al carrello',
+        ratingLabel: 'Valutato {rating} su 5, {count} recensioni',
         viewOriginal: 'Visualizza originale',
         noPosts: 'Ancora nessun post di Instagram.',
         unableToLoad: 'Impossibile caricare il feed di Instagram.',
@@ -426,6 +431,24 @@
       }
     }
 
+    // ★★★★½ 4.6 (128): grey stars with gold ones on top, cut to the rating.
+    function buildRating(rating, count) {
+      var row = el('p', 'instafeed-card-rating');
+      row.setAttribute('role', 'img');
+      row.setAttribute('aria-label', (ti.ratingLabel || '{rating} / 5 ({count})')
+        .replace('{rating}', rating).replace('{count}', count));
+      var stars = el('span', 'instafeed-stars', '\u2605\u2605\u2605\u2605\u2605');
+      var fill = el('span', 'instafeed-stars-fill', '\u2605\u2605\u2605\u2605\u2605');
+      fill.style.width = Math.max(0, Math.min(100, (rating / 5) * 100)) + '%';
+      stars.appendChild(fill);
+      stars.setAttribute('aria-hidden', 'true');
+      row.appendChild(stars);
+      var text = el('span', 'instafeed-rating-text', Number(rating).toFixed(1) + ' (' + count + ')');
+      text.setAttribute('aria-hidden', 'true');
+      row.appendChild(text);
+      return row;
+    }
+
     // ps: the product popup editor's settings for this device (popup only).
     function buildProductCard(product, ps) {
       var href = routeRoot() + 'products/' + encodeURIComponent(product.handle);
@@ -436,6 +459,9 @@
       var title = el('a', 'instafeed-card-title', product.title);
       title.href = href;
       info.appendChild(title);
+
+      // Settings > Reviews: stars from the shop's reviews app (sent only when on).
+      if (product.rating && product.ratingCount) info.appendChild(buildRating(product.rating, product.ratingCount));
 
       var price = formatMoney(product.price, product.currencyCode);
       if (price && !(ps && ps.priceShow === false)) {
