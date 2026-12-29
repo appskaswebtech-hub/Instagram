@@ -14,7 +14,7 @@ import PageFooter from "../components/PageFooter";
 import { getChannelSettings, isChannelSwitch, setChannelEnabled, setReviewsEnabled } from "../channels.server";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import { CHANNEL_PLANS, REVIEWS_PLAN, canUseChannel, canUseReviews, type Channel } from "../plans";
-import { hasRatingDefinitions } from "../reviews.server";
+import { hasRatingsOnTaggedProducts } from "../reviews.server";
 
 const TRUST_REVIEWS_URL = "https://apps.shopify.com/trust-reviews";
 import styles from "../styles/settings.module.css";
@@ -28,8 +28,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     prisma.instagramPost.count({ where: { shop: session.shop, hidden: false } }),
     getChannelSettings(session.shop),
     getCachedPlanHandle(session.shop),
-    // Reviews section: has a reviews app set up Shopify's rating fields?
-    hasRatingDefinitions(admin.graphql),
+    // Reviews section: do the shop's tagged products have ratings yet?
+    prisma.productTag
+      .findMany({ where: { shop: session.shop, kind: "product" }, select: { productId: true }, distinct: ["productId"], take: 50 })
+      .then((tags) => hasRatingsOnTaggedProducts(admin.graphql, tags.map((tag) => tag.productId))),
   ]);
   const locale = await resolveLocale(session.shop, request);
   const t = getDictionary(locale, "settings");

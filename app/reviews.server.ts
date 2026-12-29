@@ -116,20 +116,31 @@ export async function getProductRatings(shop: string, productIds: string[]) {
   return result;
 }
 
-/** Settings page: does the shop have a reviews app writing ratings? */
-export async function hasRatingDefinitions(
-  graphql: (query: string) => Promise<Response>,
+/**
+ * Settings page hint: do any of the shop's tagged products have a rating yet?
+ * (The rating fields themselves are enabled on every shop by shopify.app.toml,
+ * so we look for values.) null = nothing tagged yet, or the check failed.
+ */
+export async function hasRatingsOnTaggedProducts(
+  graphql: (query: string, options?: { variables?: Record<string, unknown> }) => Promise<Response>,
+  productIds: string[],
 ): Promise<boolean | null> {
+  const ids = [...new Set(productIds)].filter((id) => id.startsWith("gid://shopify/Product/")).slice(0, 50);
+  if (!ids.length) return null;
   try {
-    const res = await graphql(`#graphql
-      query ReviewMetafieldDefinitions {
-        metafieldDefinitions(first: 5, ownerType: PRODUCT, namespace: "reviews") { nodes { key } }
-      }`);
-    const json = (await res.json()) as {
-      data?: { metafieldDefinitions?: { nodes?: { key: string }[] } };
-    };
-    const keys = (json.data?.metafieldDefinitions?.nodes ?? []).map((node) => node.key);
-    return keys.includes("rating");
+    const res = await graphql(
+      `#graphql
+      query TaggedProductRatings($ids: [ID!]!) {
+        nodes(ids: $ids) {
+          ... on Product {
+            ratingCount: metafield(namespace: "reviews", key: "rating_count") { value }
+          }
+        }
+      }`,
+      { variables: { ids } },
+    );
+    const json = (await res.json()) as NodesResponse;
+    return (json.data?.nodes ?? []).some((node) => Number(node?.ratingCount?.value ?? 0) > 0);
   } catch {
     return null;
   }
