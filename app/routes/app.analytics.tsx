@@ -191,6 +191,28 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 type Metric = "view" | "click" | "addToCart";
+type IconName = "eye" | "pointer" | "percent" | "tag" | "cart" | "money";
+
+const ICON_PATHS: Record<IconName, string[]> = {
+  eye: ["M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z", "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"],
+  pointer: ["M5 4l6.5 16 2.3-6.7L20.5 11z"],
+  percent: ["M19 5 5 19", "M7 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z", "M17 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"],
+  tag: ["M3 12V3h9l9 9-9 9z", "M7.5 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"],
+  cart: ["M2 3h3l2.6 12.2h11.2l2.2-8.2H6", "M9 18.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z", "M18 18.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"],
+  money: ["M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z", "M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"],
+};
+
+function Icon({ name }: { name: IconName }) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICON_PATHS[name].map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+type Tile = { label: string; help: string; value: string; locked: boolean; icon: IconName; featured?: boolean };
 
 function niceMax(value: number) {
   if (value <= 4) return 4;
@@ -236,26 +258,47 @@ export default function Analytics() {
   const proLabel = tp.badgePro;
   const hasAnyData = totals.view > 0 || totals.click > 0 || (totals.addToCart ?? 0) > 0;
 
-  const tiles: { label: string; help: string; value: string; locked: boolean }[] = [
-    { label: t.views, help: t.viewsHelp, value: count(totals.view), locked: false },
-    { label: t.clicks, help: t.clicksHelp, value: count(totals.click), locked: false },
-    { label: t.clickRate, help: t.clickRateHelp, value: clickRate, locked: false },
-    { label: t.productClicks, help: t.productClicksHelp, value: count(totals.productClick), locked: !data.sales },
-    { label: t.addToCarts, help: t.addToCartsHelp, value: count(totals.addToCart), locked: !data.sales },
+  const engagementTiles: Tile[] = [
+    { label: t.views, help: t.viewsHelp, value: count(totals.view), locked: false, icon: "eye" },
+    { label: t.clicks, help: t.clicksHelp, value: count(totals.click), locked: false, icon: "pointer" },
+    { label: t.clickRate, help: t.clickRateHelp, value: clickRate, locked: false, icon: "percent" },
+  ];
+  const salesTiles: Tile[] = [
     {
       label: t.cartValue,
       help: t.cartValueHelp,
       value: totals.cartValueCents === null ? "—" : money(totals.cartValueCents),
       locked: !data.sales,
+      icon: "money",
+      featured: data.sales,
     },
+    { label: t.addToCarts, help: t.addToCartsHelp, value: count(totals.addToCart), locked: !data.sales, icon: "cart" },
+    { label: t.productClicks, help: t.productClicksHelp, value: count(totals.productClick), locked: !data.sales, icon: "tag" },
   ];
+  const renderTile = (tile: Tile) => (
+    <div key={tile.label} className={`${styles.tile} ${tile.featured ? styles.tileFeatured : ""}`}>
+      <span className={styles.tileLabel}>
+        <span className={styles.tileIcon}>
+          <Icon name={tile.icon} />
+        </span>
+        {tile.label}
+      </span>
+      <span className={`${styles.tileValue} ${tile.locked ? styles.tileValueLocked : ""}`}>{tile.value}</span>
+      <span className={styles.tileHelp}>{tile.help}</span>
+    </div>
+  );
 
   const metricLabels: Record<Metric, string> = { view: t.views, click: t.clicks, addToCart: t.addToCarts };
   const metrics: Metric[] = data.sales ? ["view", "click", "addToCart"] : ["view", "click"];
   const values = data.daily.map((day) => day[metric]);
   const max = niceMax(Math.max(0, ...values));
-  const ticks = [0, max / 2, max];
-  const labelEvery = Math.max(1, Math.ceil(data.daily.length / 6));
+  const tickStep = max % 4 === 0 ? max / 4 : max / 2;
+  const ticks = Array.from({ length: Math.round(max / tickStep) + 1 }, (_, index) => index * tickStep);
+  const labelEvery = Math.max(1, Math.ceil(data.daily.length / 7));
+  const fewDays = data.daily.length <= 14;
+  const metricTotal = values.reduce((sum, value) => sum + value, 0);
+  const rangeText =
+    data.daily.length > 0 ? `${formatDay(data.daily[0].day)} – ${formatDay(data.daily[data.daily.length - 1].day)}` : "";
 
   const rangeLabels: Record<number, string> = { 7: t.last7, 30: t.last30, 90: t.last90 };
 
@@ -303,34 +346,38 @@ export default function Analytics() {
           </s-banner>
         )}
 
-        <div className={styles.tiles}>
-          {tiles.map((tile) => (
-            <div key={tile.label} className={styles.tile}>
-              <span className={styles.tileLabel}>
-                {tile.label}
-                {tile.locked && <PlanBadge plan={data.salesPlan} label={proLabel} />}
-              </span>
-              <span className={`${styles.tileValue} ${tile.locked ? styles.tileValueLocked : ""}`}>{tile.value}</span>
-              <span className={styles.tileHelp}>{tile.help}</span>
-            </div>
-          ))}
-        </div>
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>{t.engagementHeading}</h2>
+          <div className={styles.tiles}>{engagementTiles.map(renderTile)}</div>
+        </section>
 
-        {!data.sales && (
-          <div className={styles.upsell}>
-            <div>
-              <h2>{t.proHeading}</h2>
-              <p>{t.proBody}</p>
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>
+            {t.salesHeading}
+            {!data.sales && <PlanBadge plan={data.salesPlan} label={proLabel} />}
+          </h2>
+          <div className={styles.tiles}>{salesTiles.map(renderTile)}</div>
+          {!data.sales && (
+            <div className={styles.upsell}>
+              <div>
+                <h3>{t.proHeading}</h3>
+                <p>{t.proBody}</p>
+              </div>
+              <s-button variant="primary" onClick={() => navigate("/app/billing")}>
+                {t.upgrade}
+              </s-button>
             </div>
-            <s-button variant="primary" onClick={() => navigate("/app/billing")}>
-              {t.upgrade}
-            </s-button>
-          </div>
-        )}
+          )}
+        </section>
 
         <div className={styles.card}>
           <div className={styles.chartHead}>
-            <h2 className={styles.cardTitle}>{t.chartHeading}</h2>
+            <div>
+              <h2 className={styles.cardTitle}>{t.chartHeading}</h2>
+              <p className={styles.chartSub}>
+                {rangeText} · {interpolate(t.chartTotal, { total: numberFormat.format(metricTotal) })}
+              </p>
+            </div>
             <div className={styles.metricTabs} role="group" aria-label={t.chartHeading}>
               {metrics.map((name) => (
                 <button
@@ -366,7 +413,11 @@ export default function Analytics() {
                   const value = day[metric];
                   return (
                     <div key={day.day} className={styles.barCol} onMouseEnter={() => setHover(index)}>
-                      {value > 0 && <div className={styles.bar} style={{ height: `${(value / max) * 100}%` }} />}
+                      {value > 0 ? (
+                        <div className={styles.bar} style={{ height: `${(value / max) * 100}%` }} />
+                      ) : (
+                        <div className={styles.barZero} />
+                      )}
                       {hover === index && (
                         <div className={styles.tooltip}>
                           {formatDay(day.day)}: <strong>{numberFormat.format(value)}</strong>
@@ -383,11 +434,12 @@ export default function Analytics() {
                 if (index % labelEvery !== 0 && !last) return null;
                 if (!last && data.daily.length - 1 - index < labelEvery / 2) return null;
                 const position = ((index + 0.5) / data.daily.length) * 100;
+                const edge = !fewDays && (index === 0 || last);
                 return (
                   <span
                     key={day.day}
-                    className={`${styles.xTick} ${index === 0 ? styles.xTickFirst : ""} ${last ? styles.xTickLast : ""}`}
-                    style={{ left: index === 0 ? 0 : last ? "100%" : `${position}%` }}
+                    className={`${styles.xTick} ${edge && index === 0 ? styles.xTickFirst : ""} ${edge && last ? styles.xTickLast : ""}`}
+                    style={{ left: edge ? (index === 0 ? 0 : "100%") : `${position}%` }}
                   >
                     {formatDay(day.day)}
                   </span>
@@ -444,7 +496,7 @@ export default function Analytics() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.topPosts.map((post) => {
+                  {data.topPosts.map((post, rank) => {
                     const name =
                       post.kind === null
                         ? t.removedPost
@@ -453,6 +505,7 @@ export default function Analytics() {
                       <tr key={post.id}>
                         <td>
                           <span className={styles.itemCell}>
+                            <span className={styles.rank}>{rank + 1}</span>
                             {post.thumb ? (
                               <img className={styles.thumb} src={post.thumb} alt="" loading="lazy" />
                             ) : (
@@ -469,7 +522,9 @@ export default function Analytics() {
                         </td>
                         <td>{numberFormat.format(post.clicks)}</td>
                         {data.sales && <td>{count(post.addToCarts)}</td>}
-                        {data.sales && <td>{post.valueCents === null ? "—" : money(post.valueCents)}</td>}
+                        {data.sales && (
+                          <td className={styles.strong}>{post.valueCents === null ? "—" : money(post.valueCents)}</td>
+                        )}
                       </tr>
                     );
                   })}
@@ -498,10 +553,11 @@ export default function Analytics() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.topProducts.map((product) => (
+                  {data.topProducts.map((product, rank) => (
                     <tr key={product.id}>
                       <td>
                         <span className={styles.itemCell}>
+                          <span className={styles.rank}>{rank + 1}</span>
                           {product.image ? (
                             <img className={styles.thumb} src={product.image} alt="" loading="lazy" />
                           ) : (
@@ -512,7 +568,7 @@ export default function Analytics() {
                       </td>
                       <td>{numberFormat.format(product.clicks)}</td>
                       <td>{numberFormat.format(product.addToCarts)}</td>
-                      <td>{money(product.valueCents)}</td>
+                      <td className={styles.strong}>{money(product.valueCents)}</td>
                     </tr>
                   ))}
                 </tbody>

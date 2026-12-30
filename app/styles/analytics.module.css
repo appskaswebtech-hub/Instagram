@@ -13,7 +13,22 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 20px;
+}
+
+/* Sections: Engagement / Sales from your feed */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sectionTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Filters: one row above everything they control. */
@@ -31,8 +46,9 @@
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 18px;
+  padding: 20px;
   min-width: 0;
+  box-shadow: 0 1px 2px rgba(51, 40, 62, 0.04);
 }
 .cardTitle {
   margin: 0 0 12px;
@@ -56,24 +72,39 @@
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 14px 16px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
+  box-shadow: 0 1px 2px rgba(51, 40, 62, 0.04);
 }
 .tileLabel {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--muted);
-  font-weight: 550;
+  font-weight: 600;
+}
+.tileIcon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--soft);
+  color: var(--purple);
 }
 .tileValue {
-  font-size: 26px;
+  margin-top: 4px;
+  font-size: 28px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .tileValueLocked {
   color: #c9bfd2;
@@ -81,6 +112,20 @@
 .tileHelp {
   color: var(--muted);
   font-size: 12px;
+}
+/* Cart value: the headline number, on brand purple. */
+.tileFeatured {
+  background: linear-gradient(135deg, #6a34a3, #8f55c9);
+  border-color: transparent;
+  color: #fff;
+}
+.tileFeatured .tileLabel,
+.tileFeatured .tileHelp {
+  color: rgba(255, 255, 255, 0.82);
+}
+.tileFeatured .tileIcon {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
 }
 
 /* Chart */
@@ -94,6 +139,12 @@
 }
 .chartHead .cardTitle {
   margin: 0;
+}
+.chartSub {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .metricTabs {
   display: inline-flex;
@@ -126,7 +177,7 @@
 }
 .yAxis {
   position: relative;
-  height: 200px;
+  height: 240px;
   min-width: 24px;
   color: var(--muted);
   font-size: 11px;
@@ -140,7 +191,7 @@
 }
 .plot {
   position: relative;
-  height: 200px;
+  height: 240px;
   border-bottom: 1px solid #cfc4d9;
 }
 .gridLine {
@@ -166,9 +217,15 @@
 }
 .bar {
   width: 100%;
-  max-width: 28px;
+  max-width: 48px;
   background: var(--bar);
   border-radius: 4px 4px 0 0;
+}
+.barZero {
+  width: 100%;
+  max-width: 48px;
+  height: 2px;
+  background: var(--grid);
 }
 .barCol:hover .bar {
   background: var(--bar-hover);
@@ -243,12 +300,28 @@
 }
 .table td {
   text-align: right;
-  padding: 8px 6px;
+  padding: 10px 6px;
   border-top: 1px solid var(--grid);
   white-space: nowrap;
 }
 .table td:first-child {
   white-space: normal;
+}
+.strong {
+  font-weight: 650;
+}
+.rank {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--soft);
+  color: var(--purple);
+  font-size: 11px;
+  font-weight: 700;
 }
 .itemCell {
   display: flex;
@@ -298,7 +371,7 @@ a.itemName:hover {
   align-items: center;
   justify-content: space-between;
 }
-.upsell h2 {
+.upsell h3 {
   margin: 0 0 4px;
   font-size: 15px;
 }
