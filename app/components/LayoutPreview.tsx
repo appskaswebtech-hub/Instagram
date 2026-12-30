@@ -28,7 +28,7 @@ export interface PreviewProfile {
 
 // Which header each layout's card shows, like the storefront defaults.
 const PROFILE_HEADER = new Set(["slider", "highlight", "coverflow", "stories", "carousel", "collage"]);
-const TITLE_HEADER = new Set(["grid", "marquee", "masonry", "stacked", "list", "shop_grid", "shop_slider"]);
+const TITLE_HEADER = new Set(["grid", "marquee", "masonry", "stacked", "list", "shop_grid", "shop_slider", "reels"]);
 
 function Tile({
   images,
@@ -508,6 +508,46 @@ export default function LayoutPreview({
           )}
           <Dots count={3} />
         </>
+      );
+      break;
+
+    case "reels":
+      // Shoppable video feed: tall cards with a play badge and a product chip.
+      content = body(
+        <>
+          <Arrow side="right" />
+          <div style={{ display: "flex", gap: 6, height: "100%", justifyContent: "center" }}>
+            {[0, 1, 2].map((i) =>
+              t(i, { height: "100%", aspectRatio: "9 / 16", flex: "none", borderRadius: 8, overflow: "hidden" }, (
+                <>
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: 4,
+                      right: 4,
+                      width: 12,
+                      height: 12,
+                      borderRadius: "50%",
+                      background: "rgba(0,0,0,0.45)",
+                      color: "#fff",
+                      fontSize: 6,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    ▶
+                  </span>
+                  {i % 2 === 0 && (
+                    <span style={{ position: "absolute", left: 3, right: 3, bottom: 3 }}>
+                      <ProductStrip />
+                    </span>
+                  )}
+                </>
+              )),
+            )}
+          </div>
+        </>,
       );
       break;
 

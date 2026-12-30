@@ -1,0 +1,314 @@
+.page {
+  --border: #e9e0ef;
+  --muted: #786c82;
+  --ink: #33283e;
+  --purple: #7840b0;
+  --soft: #f6f1fb;
+  --bar: #7840b0;
+  --bar-hover: #5c2c8f;
+  --grid: #eee8f3;
+  color: var(--ink);
+  font-size: 13px;
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Filters: one row above everything they control. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.filter {
+  min-width: 200px;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+  min-width: 0;
+}
+.cardTitle {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Stat tiles */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 760px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.tile {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.tileLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.tileValue {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.tileValueLocked {
+  color: #c9bfd2;
+}
+.tileHelp {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Chart */
+.chartHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.chartHead .cardTitle {
+  margin: 0;
+}
+.metricTabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.metricTab {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+/* No quotes: React escapes them inside the inline <style>. */
+.metricTab[aria-pressed=true] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(51, 40, 62, 0.12);
+}
+.chart {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 8px;
+}
+.yAxis {
+  position: relative;
+  height: 200px;
+  min-width: 24px;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.yTick {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+}
+.plot {
+  position: relative;
+  height: 200px;
+  border-bottom: 1px solid #cfc4d9;
+}
+.gridLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--grid);
+}
+.bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+.barCol {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.bar {
+  width: 100%;
+  max-width: 28px;
+  background: var(--bar);
+  border-radius: 4px 4px 0 0;
+}
+.barCol:hover .bar {
+  background: var(--bar-hover);
+}
+.xAxis {
+  grid-column: 2;
+  position: relative;
+  height: 20px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.xTick {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.xTickFirst {
+  transform: none;
+}
+.xTickLast {
+  transform: translateX(-100%);
+}
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  background: #2a2130;
+  color: #fff;
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tooltip strong {
+  font-variant-numeric: tabular-nums;
+}
+.tableToggle {
+  margin-top: 10px;
+}
+
+/* Tables */
+.twoCol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .twoCol { grid-template-columns: minmax(0, 1fr); }
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.table th {
+  text-align: right;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 12px;
+  padding: 0 6px 8px;
+  white-space: nowrap;
+}
+.table th:first-child,
+.table td:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.table td {
+  text-align: right;
+  padding: 8px 6px;
+  border-top: 1px solid var(--grid);
+  white-space: nowrap;
+}
+.table td:first-child {
+  white-space: normal;
+}
+.itemCell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.thumb {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--soft);
+}
+.itemName {
+  color: inherit;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+a.itemName:hover {
+  text-decoration: underline;
+}
+.empty {
+  color: var(--muted);
+  margin: 0;
+}
+.dataTable {
+  max-height: 260px;
+  overflow: auto;
+  margin-top: 10px;
+}
+
+/* Pro upsell */
+.upsell {
+  background: linear-gradient(120deg, #f7f0fd, #fdf0f6);
+  border: 1px solid #ecdcf5;
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.upsell h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.upsell p {
+  margin: 0;
+  color: var(--muted);
+  max-width: 620px;
+}
+.note {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0;
+}

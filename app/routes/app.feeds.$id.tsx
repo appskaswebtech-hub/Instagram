@@ -70,6 +70,7 @@ const LAYOUTS = [
   "shop_grid",
   "shop_slider",
   "floating",
+  "reels",
 ];
 const MAX_FEED_POSTS = 400;
 const TITLE_WEIGHTS = ["normal", "medium", "semibold", "bold"] as const;
@@ -705,6 +706,8 @@ export default function FeedBuilder() {
       if (prev.layout === layout) return prev;
       const next = { ...prev, layout };
       if (layout === "floating") return next;
+      // Video feed cards start tall, like reels.
+      if (layout === "reels") next.aspectRatio = "9:16";
       if (isMedia) {
         // Media gallery: no Instagram profile row, the title instead.
         next.showProfile = false;
@@ -875,6 +878,7 @@ export default function FeedBuilder() {
       "split",
       "shop_grid",
       "shop_slider",
+      "reels",
     ].includes(settings.layout) ||
     // Scattered: posts per row on phones; desktop is a fixed 3-column design.
     (settings.layout === "scattered" && device === "mobile");

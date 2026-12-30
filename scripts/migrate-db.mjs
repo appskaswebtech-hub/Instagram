@@ -266,6 +266,27 @@ async function main() {
     );
   }
 
+  // 2g. Analytics: daily totals of storefront widget events (new table).
+  if (!(await tableExists("AnalyticsDaily"))) {
+    await run(
+      "create table AnalyticsDaily",
+      `CREATE TABLE \`AnalyticsDaily\` (
+        \`id\` INT NOT NULL AUTO_INCREMENT,
+        \`shop\` VARCHAR(191) NOT NULL,
+        \`day\` DATE NOT NULL,
+        \`feedId\` VARCHAR(64) NOT NULL DEFAULT '',
+        \`postId\` VARCHAR(64) NOT NULL DEFAULT '',
+        \`productId\` VARCHAR(32) NOT NULL DEFAULT '',
+        \`event\` VARCHAR(24) NOT NULL,
+        \`count\` INT NOT NULL DEFAULT 0,
+        \`valueCents\` INT NOT NULL DEFAULT 0,
+        UNIQUE INDEX \`AnalyticsDaily_key\`(\`shop\`, \`day\`, \`feedId\`, \`postId\`, \`productId\`, \`event\`),
+        INDEX \`AnalyticsDaily_shop_day_idx\`(\`shop\`, \`day\`),
+        PRIMARY KEY (\`id\`)
+      ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
+    );
+  }
+
   // 3. Every shop's oldest feed becomes its default if it has none, so theme
   //    blocks that don't name a feed keep showing exactly what they show today.
   if (dryRun && !(await columnExists("Feed", "isDefault"))) {

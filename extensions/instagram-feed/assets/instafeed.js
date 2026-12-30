@@ -21,6 +21,39 @@
     var allPosts = [];
     // Product popup editor settings ({ desktop, mobile }); null = default look.
     var popupSettings = null;
+    // Analytics: the feed this widget shows (set once the posts load).
+    var trackFeedId = '';
+    function trackEvent(name, extra) {
+      var event = { e: name, f: trackFeedId };
+      if (extra) {
+        for (var key in extra) {
+          if (Object.prototype.hasOwnProperty.call(extra, key)) event[key] = extra[key];
+        }
+      }
+      track(event);
+    }
+    // The post a product card / button belongs to (data-ig-post on its list or popup).
+    function postIdFor(node) {
+      var holder = node && node.closest ? node.closest('[data-ig-post]') : null;
+      return holder ? holder.getAttribute('data-ig-post') : '';
+    }
+    // Counted once per page view, when at least a quarter of the feed is on screen.
+    function trackViewOnce(target) {
+      if (!('IntersectionObserver' in window)) {
+        trackEvent('view');
+        return;
+      }
+      var observer = new IntersectionObserver(function (entries) {
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i].isIntersecting) {
+            observer.disconnect();
+            trackEvent('view');
+            return;
+          }
+        }
+      }, { threshold: 0.25 });
+      observer.observe(target);
+    }
 
     var STOREFRONT_I18N = {
       en: {
@@ -51,6 +84,10 @@
         followers: 'Followers',
         postsLabel: 'Posts',
         followUs: 'Follow us on Instagram',
+        mute: 'Mute',
+        unmute: 'Unmute',
+        shop: 'Shop',
+        videoLabel: 'Video',
       },
       de: {
         adding: 'Wird hinzugefügt...',
@@ -80,6 +117,10 @@
         followers: 'Follower',
         postsLabel: 'Beiträge',
         followUs: 'Folge uns auf Instagram',
+        mute: 'Ton aus',
+        unmute: 'Ton an',
+        shop: 'Shoppen',
+        videoLabel: 'Video',
       },
       es: {
         adding: 'Agregando...',
@@ -109,6 +150,10 @@
         followers: 'Seguidores',
         postsLabel: 'Publicaciones',
         followUs: 'Síguenos en Instagram',
+        mute: 'Silenciar',
+        unmute: 'Activar sonido',
+        shop: 'Comprar',
+        videoLabel: 'Video',
       },
       fr: {
         adding: 'Ajout...',
@@ -138,6 +183,10 @@
         followers: 'Abonnés',
         postsLabel: 'Publications',
         followUs: 'Suivez-nous sur Instagram',
+        mute: 'Couper le son',
+        unmute: 'Activer le son',
+        shop: 'Acheter',
+        videoLabel: 'Vidéo',
       },
       it: {
         adding: 'Aggiunta in corso...',
@@ -167,6 +216,10 @@
         followers: 'Follower',
         postsLabel: 'Post',
         followUs: 'Seguici su Instagram',
+        mute: 'Disattiva audio',
+        unmute: 'Attiva audio',
+        shop: 'Acquista',
+        videoLabel: 'Video',
       },
     };
     var ti = STOREFRONT_I18N.en;
@@ -366,6 +419,17 @@
         })
         .then(function (data) {
           flashButton(button, ti.added, 'is-success', originalText);
+          // Analytics: the value added, in the shop's currency (Markets
+          // prices are converted back with the store's exchange rate).
+          var rate = parseFloat(window.Shopify && window.Shopify.currency && window.Shopify.currency.rate) || 1;
+          var items = (data && data.items) || [];
+          for (var t = 0; t < items.length; t++) {
+            trackEvent('add_to_cart', {
+              p: postIdFor(button),
+              pr: items[t].product_id,
+              v: Math.round(((items[t].final_price || 0) * (quantity || 1)) / rate),
+            });
+          }
           if (onSuccess) onSuccess();
           // Let themes that listen for these refresh their cart drawer/count.
           document.dispatchEvent(new CustomEvent('cart:refresh', { bubbles: true }));
@@ -497,6 +561,11 @@
       if (actions.children.length) info.appendChild(actions);
 
       card.appendChild(info);
+      // Analytics: the product's image, title or View link was clicked.
+      card.addEventListener('click', function (event) {
+        var link = event.target && event.target.closest ? event.target.closest('a') : null;
+        if (link) trackEvent('product_click', { p: postIdFor(card), pr: product.id });
+      });
       return card;
     }
 
@@ -656,6 +725,7 @@
 
     function buildShopList(post, ps) {
       var list = el('div', 'instafeed-shop-list' + (ps && ps.layout === 'grid' ? ' instafeed-shop-list--grid' : ''));
+      list.setAttribute('data-ig-post', post.id);
       (post.products || []).forEach(function (product) {
         list.appendChild(buildProductCard(product, ps));
       });
@@ -786,12 +856,15 @@
       });
     }
 
-    function renderPopup(post, postIndex) {
+    // fromArrows: opened with the popup's previous/next arrows (not a new click).
+    function renderPopup(post, postIndex, fromArrows) {
+      if (!fromArrows) trackEvent('click', { p: post.id });
       var previousOverflow = document.body.style.overflow;
       var previousFocus = document.activeElement;
       document.body.style.overflow = 'hidden';
 
       var overlay = el('div', 'instafeed-popup-overlay');
+      overlay.setAttribute('data-ig-post', post.id);
       var ps = currentPopupSettings();
       if (ps) applyPopupStyles(overlay, ps);
       var modal = el('div', 'instafeed-modal');
@@ -809,7 +882,7 @@
       var canNavigatePosts = typeof postIndex === 'number' && allPosts.length > 1;
       function goToPost(newIndex) {
         close(false);
-        renderPopup(allPosts[newIndex], newIndex);
+        renderPopup(allPosts[newIndex], newIndex, true);
       }
       function prevPost() {
         goToPost((postIndex - 1 + allPosts.length) % allPosts.length);
@@ -1378,6 +1451,352 @@
     }
 
     // "none", "visible" or "hover" (the original behaviour, and the default).
+    // ---------- Shoppable video feed (layout "reels") ----------
+    // A row of tall video cards. A card opens a full-screen player that swipes
+    // up and down through the feed, with the post's products beside the video
+    // (desktop) or in a bottom sheet (phones).
+    var REEL_ICONS = {
+      sound: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>',
+      muted: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"></path><path d="m16 9 5 6M21 9l-5 6"></path></svg>',
+      up: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"></path></svg>',
+      down: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>',
+    };
+
+    function isVideoPost(post) {
+      return post.mediaType === 'VIDEO' || post.mediaType === 'YOUTUBE';
+    }
+
+    // Still image for a YouTube embed URL (custom media has no thumbnail).
+    function youtubeThumb(url) {
+      var match = /(?:embed\/|v=|youtu\.be\/|shorts\/)([\w-]{6,})/.exec(url || '');
+      return match ? 'https://i.ytimg.com/vi/' + match[1] + '/hqdefault.jpg' : '';
+    }
+
+    function reelStill(post) {
+      if (post.mediaType === 'YOUTUBE') return post.thumbnailUrl || youtubeThumb(post.mediaUrl);
+      if (post.mediaType === 'VIDEO') return post.thumbnailUrl || '';
+      return post.thumbnailUrl || post.mediaUrl;
+    }
+
+    function buildReelCard(post, index, list, feed) {
+      var card = el('button', 'instafeed-reel-card');
+      card.type = 'button';
+      card.setAttribute('aria-label', post.caption ? post.caption.slice(0, 90) : ti.videoLabel);
+      var media;
+      if (post.mediaType === 'VIDEO') {
+        media = document.createElement('video');
+        media.src = post.mediaUrl;
+        media.muted = true;
+        media.loop = true;
+        media.playsInline = true;
+        media.preload = 'metadata';
+        if (post.thumbnailUrl) media.poster = post.thumbnailUrl;
+        // Reels play silently while on screen ("No autoplay" keeps them still).
+        if (videoMode(feed) !== 'none') autoplayWhenVisible(media);
+      } else {
+        media = document.createElement('img');
+        media.src = reelStill(post);
+        media.alt = '';
+        media.loading = 'lazy';
+      }
+      media.className = 'instafeed-reel-media';
+      media.setAttribute('aria-hidden', 'true');
+      card.appendChild(media);
+      if (isVideoPost(post)) {
+        var badge = el('span', 'instafeed-reel-badge');
+        badge.innerHTML = ICONS.play;
+        card.appendChild(badge);
+      }
+      var info = el('span', 'instafeed-reel-info');
+      if (feed.showCaption && post.caption) info.appendChild(el('span', 'instafeed-reel-caption', post.caption));
+      var product = (post.products || [])[0];
+      if (product) {
+        var chip = el('span', 'instafeed-reel-product');
+        if (product.imageUrl) {
+          var thumb = el('img');
+          thumb.src = product.imageUrl;
+          thumb.alt = '';
+          thumb.loading = 'lazy';
+          chip.appendChild(thumb);
+        }
+        var text = el('span', 'instafeed-reel-product-text');
+        text.appendChild(el('span', 'instafeed-reel-product-title', product.title));
+        var price = formatMoney(product.price, product.currencyCode);
+        if (price) text.appendChild(el('span', 'instafeed-reel-product-price', price));
+        chip.appendChild(text);
+        var extra = shoppableCount(post) - 1;
+        if (extra > 0) chip.appendChild(el('span', 'instafeed-reel-more', '+' + extra));
+        info.appendChild(chip);
+      }
+      if (info.children.length) card.appendChild(info);
+      card.addEventListener('click', function () {
+        openReelsViewer(list, index);
+      });
+      return card;
+    }
+
+    // Sound stays on/off across slides and players on the page.
+    var reelsMuted = false;
+
+    // One full-screen slide: the video and the post's products.
+    function buildReelSlide(post, ps, onAutoMute) {
+      var node = el('div', 'instafeed-reel-slide');
+      var stage = el('div', 'instafeed-reel-stage');
+      node.appendChild(stage);
+
+      var still = reelStill(post);
+      var video = null;
+      var youtubeHolder = null;
+      if (post.mediaType === 'VIDEO') {
+        video = document.createElement('video');
+        video.className = 'instafeed-reel-media';
+        video.src = post.mediaUrl;
+        video.loop = true;
+        video.playsInline = true;
+        video.preload = 'none';
+        if (still) video.poster = still;
+        // Tap the video to pause / play.
+        video.addEventListener('click', function () {
+          if (video.paused) playVideo();
+          else video.pause();
+        });
+        stage.appendChild(video);
+      } else if (post.mediaType === 'YOUTUBE') {
+        youtubeHolder = el('div', 'instafeed-reel-media instafeed-reel-youtube');
+        if (still) youtubeHolder.style.backgroundImage = 'url("' + still.replace(/"/g, '%22') + '")';
+        stage.appendChild(youtubeHolder);
+      } else {
+        var img = el('img', 'instafeed-reel-media');
+        img.src = post.mediaUrl || still;
+        img.alt = post.caption || '';
+        img.loading = 'lazy';
+        stage.appendChild(img);
+      }
+
+      var overlay = el('div', 'instafeed-reel-overlay');
+      if (post.caption) overlay.appendChild(el('p', 'instafeed-reel-overlay-caption', post.caption));
+      var count = shoppableCount(post);
+      var sheet = null;
+      if (count > 0) {
+        // Phones: "Shop (n)" opens the products in a bottom sheet.
+        var shopBtn = el('button', 'instafeed-reel-shop-btn');
+        shopBtn.type = 'button';
+        shopBtn.innerHTML = ICONS.bag;
+        shopBtn.appendChild(el('span', null, ti.shop + ' (' + count + ')'));
+        overlay.appendChild(shopBtn);
+        sheet = el('div', 'instafeed-reel-sheet');
+        sheet.hidden = true;
+        var sheetHead = el('div', 'instafeed-reel-sheet-head');
+        sheetHead.appendChild(el('span', null, ti.shopTheLook));
+        var sheetClose = iconButton('instafeed-reel-sheet-close', ICONS.close, ti.close);
+        sheetHead.appendChild(sheetClose);
+        sheet.appendChild(sheetHead);
+        sheet.appendChild(buildShopList(post, ps));
+        node.appendChild(sheet);
+        shopBtn.addEventListener('click', function () {
+          sheet.hidden = false;
+          sheetClose.focus({ preventScroll: true });
+        });
+        sheetClose.addEventListener('click', function () {
+          sheet.hidden = true;
+          shopBtn.focus({ preventScroll: true });
+        });
+      }
+      stage.appendChild(overlay);
+
+      // Desktop: products beside the video.
+      var side = el('div', 'instafeed-reel-side');
+      if (count > 0) {
+        side.appendChild(el('h3', 'instafeed-reel-side-title', ti.shopTheLook));
+        side.appendChild(buildShopList(post, ps));
+      } else if (post.caption) {
+        side.appendChild(el('p', 'instafeed-reel-side-caption', post.caption));
+      }
+      if (post.permalink) {
+        var igLink = el('a', 'instafeed-reel-ig');
+        igLink.href = post.permalink;
+        igLink.target = '_blank';
+        igLink.rel = 'noopener noreferrer';
+        igLink.innerHTML = ICONS.instagram;
+        igLink.appendChild(el('span', null, ti.viewOnInstagram));
+        side.appendChild(igLink);
+      }
+      if (side.children.length) node.appendChild(side);
+      else node.classList.add('instafeed-reel-slide--solo');
+
+      function playVideo() {
+        if (!video) return;
+        video.muted = reelsMuted;
+        var attempt = video.play();
+        if (attempt && attempt.catch) {
+          attempt.catch(function () {
+            // The browser blocked sound: play muted instead.
+            if (video.muted) return;
+            video.muted = true;
+            reelsMuted = true;
+            onAutoMute();
+            var retry = video.play();
+            if (retry && retry.catch) retry.catch(function () {});
+          });
+        }
+      }
+
+      return {
+        node: node,
+        hasSound: post.mediaType === 'VIDEO' || post.mediaType === 'YOUTUBE',
+        preload: function () {
+          if (video && video.preload === 'none') video.preload = 'auto';
+        },
+        activate: function () {
+          if (video) {
+            video.preload = 'auto';
+            playVideo();
+          }
+          if (youtubeHolder && !youtubeHolder.firstChild) {
+            var frame = createMediaEl('YOUTUBE', post.mediaUrl + (post.mediaUrl.indexOf('?') === -1 ? '?' : '&') + 'playsinline=1' + (reelsMuted ? '&mute=1' : ''));
+            youtubeHolder.appendChild(frame);
+          }
+        },
+        deactivate: function () {
+          if (video) video.pause();
+          // Remove the YouTube player so it stops (and frees memory).
+          if (youtubeHolder) youtubeHolder.innerHTML = '';
+          if (sheet) sheet.hidden = true;
+        },
+        setMuted: function (muted) {
+          if (video) {
+            video.muted = muted;
+            if (!muted && video.paused) playVideo();
+          }
+        },
+      };
+    }
+
+    function openReelsViewer(list, startIndex) {
+      trackEvent('click', { p: list[startIndex].id });
+      var previousOverflow = document.body.style.overflow;
+      var previousFocus = document.activeElement;
+      document.body.style.overflow = 'hidden';
+      var ps = currentPopupSettings();
+
+      var viewer = el('div', 'instafeed-reels-viewer');
+      viewer.setAttribute('role', 'dialog');
+      viewer.setAttribute('aria-modal', 'true');
+      viewer.setAttribute('aria-label', ti.shopTheLook);
+      if (ps) applyPopupStyles(viewer, ps);
+      var scroller = el('div', 'instafeed-reels-scroller');
+      viewer.appendChild(scroller);
+
+      var closeBtn = iconButton('instafeed-reels-close', ICONS.close, ti.close);
+      var soundBtn = iconButton('instafeed-reels-sound', '', ti.mute);
+      var upBtn = iconButton('instafeed-reels-nav instafeed-reels-up', REEL_ICONS.up, ti.previous);
+      var downBtn = iconButton('instafeed-reels-nav instafeed-reels-down', REEL_ICONS.down, ti.next);
+      function syncSound() {
+        soundBtn.innerHTML = reelsMuted ? REEL_ICONS.muted : REEL_ICONS.sound;
+        soundBtn.setAttribute('aria-label', reelsMuted ? ti.unmute : ti.mute);
+        soundBtn.setAttribute('aria-pressed', reelsMuted ? 'true' : 'false');
+      }
+      syncSound();
+      viewer.appendChild(closeBtn);
+      viewer.appendChild(soundBtn);
+      if (list.length > 1) {
+        viewer.appendChild(upBtn);
+        viewer.appendChild(downBtn);
+      }
+
+      var slides = [];
+      for (var i = 0; i < list.length; i++) {
+        var slide = buildReelSlide(list[i], ps, syncSound);
+        slides.push(slide);
+        scroller.appendChild(slide.node);
+      }
+
+      var current = -1;
+      function activate(index) {
+        if (index === current || index < 0 || index >= slides.length) return;
+        if (current >= 0) slides[current].deactivate();
+        current = index;
+        slides[index].activate();
+        if (slides[index + 1]) slides[index + 1].preload();
+        soundBtn.hidden = !slides[index].hasSound;
+        upBtn.disabled = index === 0;
+        downBtn.disabled = index === slides.length - 1;
+      }
+      function goTo(index, smooth) {
+        var target = Math.max(0, Math.min(slides.length - 1, index));
+        scroller.scrollTo({ top: slides[target].node.offsetTop, behavior: smooth ? 'smooth' : 'auto' });
+      }
+      // The slide filling the screen is the one that plays.
+      function syncFromScroll() {
+        activate(Math.round(scroller.scrollTop / Math.max(1, scroller.clientHeight)));
+      }
+      var scrollTimer = null;
+      function onScroll() {
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(syncFromScroll, 120);
+      }
+      scroller.addEventListener('scroll', onScroll, { passive: true });
+
+      function close() {
+        clearTimeout(scrollTimer);
+        document.removeEventListener('keydown', onKeydown);
+        for (var j = 0; j < slides.length; j++) slides[j].deactivate();
+        viewer.remove();
+        document.body.style.overflow = previousOverflow;
+        if (previousFocus && previousFocus.focus) previousFocus.focus({ preventScroll: true });
+      }
+      function onKeydown(event) {
+        if (event.key === 'Escape') {
+          close();
+          return;
+        }
+        var tag = event.target && event.target.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+        if (event.key === 'ArrowDown' || event.key === 'PageDown') {
+          event.preventDefault();
+          goTo(current + 1, true);
+        } else if (event.key === 'ArrowUp' || event.key === 'PageUp') {
+          event.preventDefault();
+          goTo(current - 1, true);
+        }
+      }
+      document.addEventListener('keydown', onKeydown);
+      closeBtn.addEventListener('click', close);
+      upBtn.addEventListener('click', function () { goTo(current - 1, true); });
+      downBtn.addEventListener('click', function () { goTo(current + 1, true); });
+      soundBtn.addEventListener('click', function () {
+        reelsMuted = !reelsMuted;
+        syncSound();
+        if (slides[current]) slides[current].setMuted(reelsMuted);
+      });
+      // Clicking the dark space around a slide closes the player.
+      scroller.addEventListener('click', function (event) {
+        if (event.target && event.target.classList && event.target.classList.contains('instafeed-reel-slide')) close();
+      });
+
+      document.body.appendChild(viewer);
+      goTo(startIndex, false);
+      activate(startIndex);
+      closeBtn.focus({ preventScroll: true });
+    }
+
+    function renderReels(posts, feed, cols) {
+      // Videos lead; photos follow so the row is never empty.
+      var list = posts.filter(isVideoPost).concat(posts.filter(function (post) { return !isVideoPost(post); }));
+      var wrap = el('div', 'instafeed-track-wrap instafeed-reels-wrap');
+      var track = el('div', 'instafeed-reels');
+      track.style.setProperty('--instafeed-reels-cols', Math.max(1, Math.min(cols, list.length)));
+      list.forEach(function (post, index) {
+        track.appendChild(buildReelCard(post, index, list, feed));
+      });
+      wrap.appendChild(track);
+      root.appendChild(wrap);
+      if (list.length > cols) {
+        addScrollArrows(wrap, track);
+        addScrollDots(root, track);
+      }
+    }
+
     function videoMode(feed) {
       if (feed.videoPlay === 'none' || feed.videoPlay === 'visible') return feed.videoPlay;
       return 'hover';
@@ -1415,6 +1834,9 @@
         link.href = post.permalink;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
+        link.addEventListener('click', function () {
+          trackEvent('click', { p: post.id });
+        });
         link.appendChild(media);
         wrapper.appendChild(link);
       } else if (feed.onPostClick === 'none') {
@@ -1578,6 +2000,7 @@
         root.classList.toggle('instafeed-is-floating', isFloating);
         allPosts = posts;
         popupSettings = data.popup || null;
+        trackFeedId = data.feedId || (productId ? 'product_page' : '');
         ti = STOREFRONT_I18N[data.locale] || STOREFRONT_I18N.en;
 
         root.innerHTML = '';
@@ -1617,6 +2040,7 @@
           root.innerHTML = '<p>' + ti.noPosts + '</p>';
           return;
         }
+        trackViewOnce(root);
 
         // Split profile and Scattered collage show the profile inside the
         // layout itself, so they skip the header row and title.
@@ -1644,6 +2068,12 @@
             renderPopup(posts[0], 0);
           });
           root.appendChild(floating);
+          return;
+        }
+
+        if (feed.layout === 'reels') {
+          var reelsMobile = window.matchMedia('(max-width: 749px)').matches;
+          renderReels(posts, feed, Math.max(1, (reelsMobile ? feed.colsMobile : feed.colsDesktop) || (reelsMobile ? 2 : 4)));
           return;
         }
 
@@ -2049,6 +2479,53 @@
       });
   }
 
+
+  // ---------- Analytics (the app's Analytics page) ----------
+  // Counts only (feed views, post clicks, product clicks, add-to-carts), sent
+  // in small batches to /apps/instafeed/track. Nothing about the visitor.
+  var trackQueue = [];
+  var trackTimer = null;
+  function trackingAllowed() {
+    if (window.Shopify && window.Shopify.designMode) return false; // theme editor
+    if (navigator.webdriver) return false; // automated browsers
+    // Stores that ask for cookie/analytics consent: respect the answer.
+    var privacy = window.Shopify && window.Shopify.customerPrivacy;
+    if (privacy && typeof privacy.analyticsProcessingAllowed === 'function') {
+      try {
+        return privacy.analyticsProcessingAllowed() !== false;
+      } catch (e) { /* consent API not ready: allow */ }
+    }
+    return true;
+  }
+  function flushTrack() {
+    if (trackTimer) {
+      clearTimeout(trackTimer);
+      trackTimer = null;
+    }
+    while (trackQueue.length) {
+      var body = JSON.stringify({ events: trackQueue.splice(0, 50) });
+      var url = '/apps/instafeed/track';
+      var sent = false;
+      try {
+        sent = !!(navigator.sendBeacon && navigator.sendBeacon(url, body));
+      } catch (e) { /* fall back to fetch */ }
+      if (!sent) {
+        try {
+          fetch(url, { method: 'POST', body: body, keepalive: true, credentials: 'same-origin' }).catch(function () {});
+        } catch (e) { /* ignore */ }
+      }
+    }
+  }
+  function track(event) {
+    if (!trackingAllowed()) return;
+    trackQueue.push(event);
+    if (trackQueue.length >= 50) flushTrack();
+    else if (!trackTimer) trackTimer = setTimeout(flushTrack, 4000);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushTrack();
+  });
+  window.addEventListener('pagehide', flushTrack);
 
   var pending = window.InstafeedQueue || [];
   window.InstafeedQueue = {

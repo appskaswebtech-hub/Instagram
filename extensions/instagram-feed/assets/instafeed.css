@@ -1949,3 +1949,333 @@
 @media (prefers-reduced-motion: reduce) {
   .instafeed-skeleton-tile { animation: none; }
 }
+
+/* ---------- Shoppable video feed (layout "reels") ---------- */
+.instafeed-reels {
+  display: flex;
+  gap: var(--instafeed-gap);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.instafeed-reels::-webkit-scrollbar { display: none; }
+.instafeed-reel-card {
+  position: relative;
+  flex: 0 0 calc((100% - (var(--instafeed-reels-cols, 4) - 1) * var(--instafeed-gap)) / var(--instafeed-reels-cols, 4));
+  min-width: 0;
+  aspect-ratio: var(--instafeed-aspect-ratio, 9 / 16);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--instafeed-radius, 0);
+  overflow: hidden;
+  background: #111;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+.instafeed-reel-card:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.instafeed-reel-card .instafeed-reel-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: var(--instafeed-fit, cover);
+  transition: transform 0.4s ease;
+}
+.instafeed-reel-card:hover .instafeed-reel-media { transform: scale(1.03); }
+.instafeed-reel-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+}
+.instafeed-reel-info {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 36px 10px 10px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0));
+}
+.instafeed-reel-caption {
+  font-size: 12px;
+  line-height: 1.35;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.instafeed-reel-product {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #111;
+}
+.instafeed-reel-product img {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.instafeed-reel-product-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.instafeed-reel-product-title {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.instafeed-reel-product-price {
+  font-size: 12px;
+  color: #555;
+}
+.instafeed-reel-more {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: #111;
+  color: #fff;
+}
+@media screen and (max-width: 749px) {
+  .instafeed-reel-product img { width: 28px; height: 28px; }
+  .instafeed-reel-product-price { display: none; }
+}
+
+/* Full-screen player */
+.instafeed-reels-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: rgba(10, 10, 10, 0.9);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.45;
+  animation: instafeed-fade 0.2s ease;
+}
+.instafeed-reels-scroller {
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.instafeed-reels-scroller::-webkit-scrollbar { display: none; }
+.instafeed-reel-slide {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 24px 96px;
+  box-sizing: border-box;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.instafeed-reel-stage {
+  position: relative;
+  height: 100%;
+  max-height: 860px;
+  aspect-ratio: 9 / 16;
+  max-width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #000;
+  flex: none;
+}
+.instafeed-reel-stage .instafeed-reel-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.instafeed-reel-youtube {
+  background: #000 center / cover no-repeat;
+}
+.instafeed-reel-youtube iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.instafeed-reel-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 48px 16px 18px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0));
+  pointer-events: none;
+}
+.instafeed-reel-overlay > * { pointer-events: auto; }
+.instafeed-reel-overlay-caption {
+  margin: 0;
+  font-size: 13px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.instafeed-reel-shop-btn {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.instafeed-reel-side {
+  width: 340px;
+  max-height: min(100%, 860px);
+  overflow-y: auto;
+  padding: 18px;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: #fff;
+  color: #111;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.instafeed-reel-side-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.instafeed-reel-side-caption {
+  margin: 0;
+  color: #333;
+  white-space: pre-line;
+}
+.instafeed-reel-ig {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #111;
+  font-weight: 600;
+  text-decoration: none;
+}
+.instafeed-reel-ig:hover { text-decoration: underline; }
+.instafeed-reels-close,
+.instafeed-reels-sound,
+.instafeed-reels-nav {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  cursor: pointer;
+}
+.instafeed-reels-close:hover,
+.instafeed-reels-sound:hover,
+.instafeed-reels-nav:hover { background: rgba(255, 255, 255, 0.26); }
+.instafeed-reels-close { top: 18px; right: 18px; }
+.instafeed-reels-sound { top: 70px; right: 18px; }
+.instafeed-reels-sound[hidden] { display: none; }
+.instafeed-reels-up { right: 18px; top: calc(50% - 50px); }
+.instafeed-reels-down { right: 18px; top: calc(50% + 8px); }
+.instafeed-reels-nav[disabled] { opacity: 0.35; cursor: default; }
+.instafeed-reel-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  max-height: 70%;
+  overflow-y: auto;
+  padding: 14px 14px 22px;
+  border-radius: 18px 18px 0 0;
+  background: #fff;
+  color: #111;
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.3);
+  animation: instafeed-sheet-up 0.25s ease;
+}
+.instafeed-reel-sheet[hidden] { display: none; }
+.instafeed-reel-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-weight: 700;
+  font-size: 15px;
+}
+.instafeed-reel-sheet-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #f1f1f1;
+  color: #111;
+  cursor: pointer;
+}
+@keyframes instafeed-sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+/* Phones: the video fills the screen; products open in the bottom sheet. */
+@media screen and (max-width: 749px) {
+  .instafeed-reel-slide { padding: 0; gap: 0; }
+  .instafeed-reel-stage { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; }
+  .instafeed-reel-side { display: none; }
+  .instafeed-reel-shop-btn { display: inline-flex; }
+  .instafeed-reels-close { top: 14px; right: 12px; background: rgba(0, 0, 0, 0.35); }
+  .instafeed-reels-sound { top: 64px; right: 12px; background: rgba(0, 0, 0, 0.35); }
+  .instafeed-reels-nav { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .instafeed-reel-card .instafeed-reel-media,
+  .instafeed-reel-sheet,
+  .instafeed-reels-viewer { transition: none; animation: none; }
+}

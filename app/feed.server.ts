@@ -25,6 +25,7 @@ export const FEED_LAYOUTS = [
   "shop_grid",
   "shop_slider",
   "floating",
+  "reels",
 ] as const;
 
 // Layouts whose gallery preview shows the Instagram profile row; new feeds

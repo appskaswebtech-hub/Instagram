@@ -60,6 +60,8 @@ export const ALL_LAYOUTS = [
   "shop_grid",
   "shop_slider",
   "floating",
+  // Shoppable video feed (Pro: not in the Free/Basic sets above).
+  "reels",
 ] as const;
 
 /**
@@ -123,6 +125,17 @@ export const ADVANCED_KEYS = Object.keys(ADVANCED_DEFAULTS) as (keyof typeof ADV
  * Pro-only features: the product popup editor ("Product tagging posts") and
  * the product page posts block ("Show posts on product pages").
  */
+/**
+ * Analytics: every plan sees feed views and post clicks (last 7 days). Sales
+ * numbers (product clicks, add-to-carts, cart value, top products) and the
+ * 30 / 90 day ranges need this plan.
+ */
+export const SALES_ANALYTICS_PLAN: PlanHandle = "pro";
+
+export function canUseSalesAnalytics(plan: string | null | undefined): boolean {
+  return PLAN_RANK[normalizePlan(plan)] >= PLAN_RANK[SALES_ANALYTICS_PLAN];
+}
+
 export function canUseProFeatures(plan: string | null | undefined): boolean {
   return normalizePlan(plan) === "pro";
 }

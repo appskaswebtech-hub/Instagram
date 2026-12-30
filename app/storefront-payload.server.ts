@@ -260,6 +260,8 @@ export async function buildStorefrontPayload(
       : "en";
 
   return {
+    // Analytics: which feed the widget's events belong to.
+    feedId: storedFeed?.id ?? null,
     posts: postsWithProducts,
     // Phones' list when their "Sort posts" differs from desktop (else null).
     mobilePosts,

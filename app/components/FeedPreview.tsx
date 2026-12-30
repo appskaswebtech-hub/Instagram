@@ -465,7 +465,7 @@ function Dots({ count, active = 0, onSelect }: { count: number; active?: number;
 // Masonry's repeating mix of post shapes (same order as instafeed.css).
 const MASONRY_RATIOS = ["4 / 5", "2 / 3", "1 / 1", "3 / 4", "2 / 3", "1 / 1", "4 / 5"];
 
-export const CAPTION_LAYOUTS = new Set(["grid", "slider", "marquee", "masonry", "stories", "stacked", "shop_grid", "shop_slider"]);
+export const CAPTION_LAYOUTS = new Set(["grid", "slider", "marquee", "masonry", "stories", "stacked", "shop_grid", "shop_slider", "reels"]);
 
 function ProfileCard({
   profile,
@@ -549,9 +549,12 @@ export default function FeedPreview({
   // Shoppable layouts lead with posts that have tagged products.
   // The feed's "Number of posts" caps what the storefront loads.
   const pool = posts.slice(0, Math.max(1, settings.postsLimit ?? posts.length));
+  // The video feed leads with videos, like the storefront.
   const ordered = settings.layout === "shop_grid" || settings.layout === "shop_slider"
     ? [...pool.filter((p) => p.productCount > 0), ...pool.filter((p) => p.productCount === 0)]
-    : pool;
+    : settings.layout === "reels"
+      ? [...pool.filter((p) => p.isVideo), ...pool.filter((p) => !p.isVideo)]
+      : pool;
   const shown = needed === null ? ordered.slice(0, 12) : ordered.slice(0, needed);
   const withCaption = Boolean(settings.showCaption) && CAPTION_LAYOUTS.has(settings.layout);
   // Arrows and dots page through the posts, like the storefront. Back to
@@ -1091,6 +1094,70 @@ export default function FeedPreview({
               </div>
             </div>
             {shown.length > slots && ssNav.arrows}
+          </div>
+        );
+        break;
+      }
+      case "reels": {
+        // Shoppable video feed: tall cards in a sideways row, the caption and
+        // first product on the card (the storefront opens a full-screen player).
+        const slots = Math.max(1, Math.min(cols, shown.length));
+        const reelsNav = pager(Math.ceil(shown.length / slots));
+        body = (
+          <div>
+            <div style={{ position: "relative" }}>
+              <div style={{ overflow: "hidden" }}>
+                <div style={trackStyle(reelsNav.current, slots, shown.length)}>
+                  {shown.map((post) => (
+                    <div
+                      key={post.key}
+                      style={{ position: "relative", flex: "none", minWidth: 0, width: `calc((100% - ${gap * (slots - 1)}px) / ${slots})` }}
+                    >
+                      <Tile post={{ ...post, productCount: 0 }} ratio={ratio} radius={radius} fit={settings.postFit} />
+                      {(withCaption && post.caption) || post.productCount > 0 ? (
+                        <div
+                          style={{
+                            position: "absolute",
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            padding: "28px 8px 8px",
+                            borderRadius: `0 0 ${radius} ${radius}`,
+                            background: "linear-gradient(to top, rgba(0,0,0,0.7), rgba(0,0,0,0))",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 6,
+                          }}
+                        >
+                          {withCaption && post.caption && (
+                            <span
+                              style={{
+                                color: "#fff",
+                                fontSize: 10,
+                                lineHeight: 1.35,
+                                overflow: "hidden",
+                                display: "-webkit-box",
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: "vertical",
+                              }}
+                            >
+                              {post.caption}
+                            </span>
+                          )}
+                          {post.productCount > 0 && (
+                            <div style={{ background: "rgba(255,255,255,0.95)", borderRadius: 8 }}>
+                              <ProductStrip />
+                            </div>
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              {shown.length > slots && reelsNav.arrows}
+            </div>
+            {shown.length > slots && reelsNav.dots}
           </div>
         );
         break;

@@ -39,14 +39,14 @@ const TABS = {
     "scattered",
     "list",
   ],
-  shoppable: ["shop_grid", "shop_slider"],
+  shoppable: ["reels", "shop_grid", "shop_slider"],
   floating: ["floating"],
 } as const;
 type Tab = keyof typeof TABS;
 const POPULAR = new Set(["grid", "slider"]);
 // Layouts whose card shows a "Follow us on Instagram" title also get it as
 // their default heading, so the storefront matches the card.
-const TITLE_LAYOUTS = new Set(["grid", "marquee", "masonry", "stacked", "list", "shop_grid", "shop_slider"]);
+const TITLE_LAYOUTS = new Set(["grid", "marquee", "masonry", "stacked", "list", "shop_grid", "shop_slider", "reels"]);
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
@@ -116,6 +116,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     layout,
     title: TITLE_LAYOUTS.has(layout) ? t.defaultTitle : "",
     showProfile: PROFILE_LAYOUTS.has(layout),
+    // Video feed cards start tall, like reels.
+    ...(layout === "reels" ? { aspectRatio: "9:16" } : {}),
   });
   // Straight into the feed builder for the new feed.
   const url = new URL(request.url);
