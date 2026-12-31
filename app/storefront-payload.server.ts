@@ -251,13 +251,11 @@ export async function buildStorefrontPayload(
   const postsWithProducts = posts.map((post) => taggedById.get(post.id)!);
   const mobilePosts = mobileOnly ? mobileOnly.map((post) => taggedById.get(post.id)!) : null;
 
-  // The storefront has no merchant-admin-locale signal to auto-detect from,
-  // so it only honors an explicit override (Settings page); "auto"/unset
-  // falls back to English here, matching the admin's own fallback.
-  const locale =
-    feed?.language && feed.language !== "auto"
-      ? normalizeLocale(feed.language)
-      : "en";
+  // Settings > Language. An explicit choice wins. On "auto"/unset the widget
+  // uses the language the shopper is viewing the store in (autoLocale), and
+  // `locale` is the fallback when that language isn't supported.
+  const autoLocale = !feed?.language || feed.language === "auto";
+  const locale = autoLocale ? "en" : normalizeLocale(feed!.language!);
 
   return {
     // Analytics: which feed the widget's events belong to.
@@ -275,6 +273,7 @@ export async function buildStorefrontPayload(
       timestamp: story.timestamp,
     })),
     locale,
+    autoLocale,
     // Public Instagram profile for the optional header row.
     profile: account
       ? {

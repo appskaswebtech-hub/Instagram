@@ -6,7 +6,7 @@ import { buildStorefrontPayload } from "../storefront-payload.server";
 import { getCachedPlanHandle } from "../plan-limits.server";
 import { canUseChannel } from "../plans";
 import { getDictionary } from "../i18n/resolve.server";
-import { normalizeLocale } from "../i18n/locales";
+import { normalizeLocale, type Locale } from "../i18n/locales";
 
 // Channels > Link-in-bio page: a public, phone-first page for the Instagram
 // bio link. The shop's posts (one feed, its order) with their tagged
@@ -32,7 +32,20 @@ type BioPost = {
   products: BioProduct[];
 };
 
-export const loader = async ({ params }: LoaderFunctionArgs) => {
+// Settings > Language "Auto": the visitor's browser language (first supported
+// one in Accept-Language). This page isn't on the storefront, so there is no
+// theme language to read. Unsupported or missing: English.
+function browserLocale(header: string | null): Locale {
+  for (const part of (header ?? "").split(",")) {
+    const tag = part.split(";")[0].trim();
+    if (!tag || tag === "*") continue;
+    const locale = normalizeLocale(tag);
+    if (locale !== "en" || tag.toLowerCase().startsWith("en")) return locale;
+  }
+  return "en";
+}
+
+export const loader = async ({ params, request }: LoaderFunctionArgs) => {
   const shop = shopForBioHandle(params.handle);
   const settings = shop ? await getChannelSettings(shop) : null;
   const plan = shop ? await getCachedPlanHandle(shop) : "free";
@@ -41,7 +54,11 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
   }
 
   const payload = await buildStorefrontPayload(shop, settings.bioFeedId);
-  const t = getDictionary(normalizeLocale(payload.locale), "channels");
+  const locale =
+    "autoLocale" in payload && payload.autoLocale
+      ? browserLocale(request.headers.get("accept-language"))
+      : normalizeLocale(payload.locale);
+  const t = getDictionary(locale, "channels");
   const storeUrl = (settings.bioStoreUrl || `https://${shop}`).replace(/\/$/, "");
   const utm = "utm_source=instagram&utm_medium=link_in_bio&utm_campaign=instagallery";
   const profile = "profile" in payload ? payload.profile : null;

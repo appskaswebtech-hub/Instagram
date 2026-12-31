@@ -1,9 +1,9 @@
-import type { Locale } from "./locales";
+import type { BaseLocale } from "./locales";
 
 // Namespaces for the dashboard, feeds list, layout gallery and feed editor.
 // Merged into `translations` in translations.ts. en must have every key;
 // other locales fall back to en for anything missing.
-export const feedsTranslations: Record<Locale, Record<string, Record<string, string>>> = {
+export const feedsTranslations: Record<BaseLocale, Record<string, Record<string, string>>> = {
   en: {
     dashboard: {
       greetingMorning: "Good morning",

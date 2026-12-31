@@ -1,7 +1,7 @@
-import type { Locale } from "./locales";
+import type { BaseLocale } from "./locales";
 
 // Plan badges and upgrade prompts (layout locks). Merged into `translations`.
-export const plansTranslations: Record<Locale, { plans: Record<string, string> }> = {
+export const plansTranslations: Record<BaseLocale, { plans: Record<string, string> }> = {
   en: {
     plans: {
       modalTitle: "Unlock {layout}",

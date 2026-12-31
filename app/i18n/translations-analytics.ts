@@ -1,7 +1,7 @@
-import type { Locale } from "./locales";
+import type { BaseLocale } from "./locales";
 
 // Analytics page (app/routes/app.analytics.tsx). Merged into `translations`.
-export const analyticsTranslations: Record<Locale, { analytics: Record<string, string> }> = {
+export const analyticsTranslations: Record<BaseLocale, { analytics: Record<string, string> }> = {
   en: {
     analytics: {
       heading: "Analytics",

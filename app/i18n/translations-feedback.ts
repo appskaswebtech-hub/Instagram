@@ -1,7 +1,7 @@
-import type { Locale } from "./locales";
+import type { BaseLocale } from "./locales";
 
 // Feedback popup on the Home page. Merged into `translations`.
-export const feedbackTranslations: Record<Locale, { feedback: Record<string, string> }> = {
+export const feedbackTranslations: Record<BaseLocale, { feedback: Record<string, string> }> = {
   en: {
     feedback: {
       title: "Share your feedback",

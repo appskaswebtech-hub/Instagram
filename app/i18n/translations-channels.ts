@@ -1,7 +1,7 @@
-import type { Locale } from "./locales";
+import type { BaseLocale } from "./locales";
 
 // Channels page (app.channels.tsx). Merged into `translations`.
-export const channelsTranslations: Record<Locale, { channels: Record<string, string> }> = {
+export const channelsTranslations: Record<BaseLocale, { channels: Record<string, string> }> = {
   en: {
     channels: {
       heading: "Channels",

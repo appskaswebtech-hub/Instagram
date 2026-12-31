@@ -1,4 +1,4 @@
-import type { Locale } from "./locales";
+import type { BaseLocale, Locale } from "./locales";
 import { feedsTranslations } from "./translations-feeds";
 import { popupTranslations } from "./translations-popup";
 import { productPageTranslations } from "./translations-product-page";
@@ -7,11 +7,21 @@ import { feedbackTranslations } from "./translations-feedback";
 import { recommendedTranslations } from "./translations-recommended";
 import { channelsTranslations } from "./translations-channels";
 import { analyticsTranslations } from "./translations-analytics";
+import ptBR from "./extra/pt-BR";
+import ptPT from "./extra/pt-PT";
+import ja from "./extra/ja";
+import sv from "./extra/sv";
+import da from "./extra/da";
+import nl from "./extra/nl";
+import nb from "./extra/nb";
+import zhCN from "./extra/zh-CN";
+import ko from "./extra/ko";
+import tr from "./extra/tr";
 
 // Nested dictionaries, one namespace per page/area. Add namespaces here as
 // more pages are translated - en must always have every key; other locales
 // fall back to en for anything missing.
-export const translations: Record<Locale, Record<string, any>> = {
+const baseTranslations: Record<BaseLocale, Record<string, any>> = {
   en: {
     common: {
       footerRights: "All rights reserved.",
@@ -77,8 +87,8 @@ export const translations: Record<Locale, Record<string, any>> = {
       languageHeading: "Language",
       languageLabel: "App language",
       languageDetails:
-        "Choose the language for this app's admin pages and storefront feed. Auto follows your Shopify admin language.",
-      languageOptionAuto: "Auto (match my Shopify admin)",
+        "Choose the language for this app's admin pages and storefront feed. Auto: admin pages follow your Shopify admin language, and your store shows each customer the language they are viewing it in.",
+      languageOptionAuto: "Auto (detect automatically)",
       languageOptionEn: "English",
       languageOptionDe: "German (Deutsch)",
       languageOptionEs: "Spanish (Español)",
@@ -446,8 +456,8 @@ export const translations: Record<Locale, Record<string, any>> = {
       languageHeading: "Sprache",
       languageLabel: "App-Sprache",
       languageDetails:
-        "Wählen Sie die Sprache für die Admin-Seiten dieser App und den Feed im Shop. „Automatisch“ folgt der Sprache Ihres Shopify-Adminbereichs.",
-      languageOptionAuto: "Automatisch (wie mein Shopify-Adminbereich)",
+        "Wählen Sie die Sprache für die Admin-Seiten dieser App und den Feed im Shop. „Automatisch“: Die Admin-Seiten folgen der Sprache Ihres Shopify-Adminbereichs, und Ihr Shop zeigt jedem Kunden die Sprache, in der er den Shop ansieht.",
+      languageOptionAuto: "Automatisch (automatisch erkennen)",
       languageOptionEn: "Englisch",
       languageOptionDe: "Deutsch",
       languageOptionEs: "Spanisch (Español)",
@@ -815,8 +825,8 @@ export const translations: Record<Locale, Record<string, any>> = {
       languageHeading: "Idioma",
       languageLabel: "Idioma de la app",
       languageDetails:
-        "Elige el idioma para las páginas de administración de esta app y el feed de tu tienda. «Automático» sigue el idioma de tu panel de Shopify.",
-      languageOptionAuto: "Automático (según mi panel de Shopify)",
+        "Elige el idioma para las páginas de administración de esta app y el feed de tu tienda. «Automático»: las páginas de administración siguen el idioma de tu panel de Shopify y tu tienda muestra a cada cliente el idioma en el que la está viendo.",
+      languageOptionAuto: "Automático (detectar automáticamente)",
       languageOptionEn: "Inglés",
       languageOptionDe: "Alemán (Deutsch)",
       languageOptionEs: "Español",
@@ -1184,8 +1194,8 @@ export const translations: Record<Locale, Record<string, any>> = {
       languageHeading: "Langue",
       languageLabel: "Langue de l'application",
       languageDetails:
-        "Choisissez la langue des pages d'administration de cette application et du flux de votre boutique. « Automatique » suit la langue de votre interface d'administration Shopify.",
-      languageOptionAuto: "Automatique (selon mon interface Shopify)",
+        "Choisissez la langue des pages d'administration de cette application et du flux de votre boutique. « Automatique » : les pages d'administration suivent la langue de votre interface Shopify, et votre boutique affiche à chaque client la langue dans laquelle il la consulte.",
+      languageOptionAuto: "Automatique (détection automatique)",
       languageOptionEn: "Anglais",
       languageOptionDe: "Allemand (Deutsch)",
       languageOptionEs: "Espagnol (Español)",
@@ -1552,8 +1562,8 @@ export const translations: Record<Locale, Record<string, any>> = {
       languageHeading: "Lingua",
       languageLabel: "Lingua dell'app",
       languageDetails:
-        "Scegli la lingua per le pagine di amministrazione di questa app e per il feed del negozio. \"Automatica\" segue la lingua del tuo pannello di amministrazione Shopify.",
-      languageOptionAuto: "Automatica (come il mio pannello Shopify)",
+        "Scegli la lingua per le pagine di amministrazione di questa app e per il feed del negozio. \"Automatica\": le pagine di amministrazione seguono la lingua del tuo pannello Shopify e il negozio mostra a ogni cliente la lingua in cui lo sta visualizzando.",
+      languageOptionAuto: "Automatica (rilevamento automatico)",
       languageOptionEn: "Inglese",
       languageOptionDe: "Tedesco (Deutsch)",
       languageOptionEs: "Spagnolo (Español)",
@@ -1859,25 +1869,41 @@ export const translations: Record<Locale, Record<string, any>> = {
 
 // Dashboard / feeds / layout gallery / feed editor namespaces live in their
 // own file to keep this one manageable.
-for (const locale of Object.keys(feedsTranslations) as Locale[]) {
-  Object.assign(translations[locale], feedsTranslations[locale]);
+for (const locale of Object.keys(feedsTranslations) as BaseLocale[]) {
+  Object.assign(baseTranslations[locale], feedsTranslations[locale]);
 }
-for (const locale of Object.keys(popupTranslations) as Locale[]) {
-  Object.assign(translations[locale], popupTranslations[locale]);
+for (const locale of Object.keys(popupTranslations) as BaseLocale[]) {
+  Object.assign(baseTranslations[locale], popupTranslations[locale]);
 }
-for (const locale of Object.keys(productPageTranslations) as Locale[]) {
-  Object.assign(translations[locale], productPageTranslations[locale]);
+for (const locale of Object.keys(productPageTranslations) as BaseLocale[]) {
+  Object.assign(baseTranslations[locale], productPageTranslations[locale]);
 }
-for (const locale of Object.keys(plansTranslations) as Locale[]) {
-  Object.assign(translations[locale], plansTranslations[locale]);
+for (const locale of Object.keys(plansTranslations) as BaseLocale[]) {
+  Object.assign(baseTranslations[locale], plansTranslations[locale]);
 }
-for (const locale of Object.keys(feedbackTranslations) as Locale[]) {
-  Object.assign(translations[locale], feedbackTranslations[locale]);
+for (const locale of Object.keys(feedbackTranslations) as BaseLocale[]) {
+  Object.assign(baseTranslations[locale], feedbackTranslations[locale]);
 }
-for (const locale of Object.keys(recommendedTranslations) as Locale[]) {
-  Object.assign(translations[locale], recommendedTranslations[locale]);
-  Object.assign(translations[locale], channelsTranslations[locale]);
+for (const locale of Object.keys(recommendedTranslations) as BaseLocale[]) {
+  Object.assign(baseTranslations[locale], recommendedTranslations[locale]);
+  Object.assign(baseTranslations[locale], channelsTranslations[locale]);
 }
-for (const locale of Object.keys(analyticsTranslations) as Locale[]) {
-  Object.assign(translations[locale], analyticsTranslations[locale]);
+for (const locale of Object.keys(analyticsTranslations) as BaseLocale[]) {
+  Object.assign(baseTranslations[locale], analyticsTranslations[locale]);
 }
+
+// The other languages: one complete file per language in ./extra (every
+// namespace in one place). Anything missing falls back to English.
+export const translations: Record<Locale, (typeof baseTranslations)[BaseLocale]> = {
+  ...baseTranslations,
+  "pt-BR": ptBR,
+  "pt-PT": ptPT,
+  ja,
+  sv,
+  da,
+  nl,
+  nb,
+  "zh-CN": zhCN,
+  ko,
+  tr,
+};

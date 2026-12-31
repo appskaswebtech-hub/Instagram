@@ -1,8 +1,8 @@
-import type { Locale } from "./locales";
+import type { BaseLocale } from "./locales";
 
 // "Show posts on product pages" editor (app.product-page-posts.tsx).
 // Merged into `translations` in translations.ts. en must have every key.
-export const productPageTranslations: Record<Locale, { productPage: Record<string, string> }> = {
+export const productPageTranslations: Record<BaseLocale, { productPage: Record<string, string> }> = {
   en: {
     productPage: {
       pageTitle: "Show posts on product pages",

@@ -1,8 +1,8 @@
-import type { Locale } from "./locales";
+import type { BaseLocale } from "./locales";
 
 // "Product tagging posts" editor (app.product-tagging.tsx). Merged into
 // `translations` in translations.ts. en must have every key.
-export const popupTranslations: Record<Locale, { popup: Record<string, string> }> = {
+export const popupTranslations: Record<BaseLocale, { popup: Record<string, string> }> = {
   en: {
     popup: {
       pageTitle: "Product tagging posts",

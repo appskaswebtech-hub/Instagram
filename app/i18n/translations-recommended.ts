@@ -1,8 +1,8 @@
-import type { Locale } from "./locales";
+import type { BaseLocale } from "./locales";
 
 // "Recommended apps" section on the Home page. Merged into `translations`.
 // App names aren't translated (see app/recommended-apps.ts).
-export const recommendedTranslations: Record<Locale, { recommended: Record<string, string> }> = {
+export const recommendedTranslations: Record<BaseLocale, { recommended: Record<string, string> }> = {
   en: {
     recommended: {
       heading: "Recommended apps",

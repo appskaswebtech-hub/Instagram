@@ -85,12 +85,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
     .slice(0, limit);
 
-  const locale =
-    defaultFeed?.language && defaultFeed.language !== "auto" ? normalizeLocale(defaultFeed.language) : "en";
+  // "auto": the widget uses the store language the shopper is viewing.
+  const autoLocale = !defaultFeed?.language || defaultFeed.language === "auto";
+  const locale = autoLocale ? "en" : normalizeLocale(defaultFeed!.language!);
 
   return Response.json({
     posts: await withProductTags(shop, posts, canTag),
     locale,
+    autoLocale,
     profile: null,
     popup: canUseProFeatures(planHandle) ? popup : null,
     feed: {

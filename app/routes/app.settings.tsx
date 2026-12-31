@@ -7,7 +7,7 @@ import { getFeed, saveFeedDesignSettings } from "../feed.server";
 import { saveStorefrontSettings } from "../storefront-settings.server";
 import { resolveLocale, getDictionary } from "../i18n/resolve.server";
 import { interpolate } from "../i18n/format";
-import { SUPPORTED_LOCALES } from "../i18n/locales";
+import { LOCALE_LABELS, SUPPORTED_LOCALES } from "../i18n/locales";
 import { normalizeMediaSource } from "../media-source";
 import prisma from "../db.server";
 import PageFooter from "../components/PageFooter";
@@ -418,11 +418,11 @@ export default function Settings() {
               onChange={(event) => changeLanguage(event.currentTarget.value)}
             >
               <s-option value="auto">{t.languageOptionAuto}</s-option>
-              <s-option value="en">{t.languageOptionEn}</s-option>
-              <s-option value="de">{t.languageOptionDe}</s-option>
-              <s-option value="es">{t.languageOptionEs}</s-option>
-              <s-option value="fr">{t.languageOptionFr}</s-option>
-              <s-option value="it">{t.languageOptionIt}</s-option>
+              {SUPPORTED_LOCALES.map((code) => (
+                <s-option key={code} value={code}>
+                  {LOCALE_LABELS[code]}
+                </s-option>
+              ))}
             </s-select>
           </div>
         </div>
