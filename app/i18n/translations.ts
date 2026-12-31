@@ -7,7 +7,6 @@ import { feedbackTranslations } from "./translations-feedback";
 import { recommendedTranslations } from "./translations-recommended";
 import { channelsTranslations } from "./translations-channels";
 import { analyticsTranslations } from "./translations-analytics";
-import { ugcTranslations } from "./translations-ugc";
 import ptBR from "./extra/pt-BR";
 import ptPT from "./extra/pt-PT";
 import ja from "./extra/ja";
@@ -354,7 +353,6 @@ const baseTranslations: Record<BaseLocale, Record<string, any>> = {
         "Highlight, Coverflow & Masonry layouts",
         "Advanced styles and custom CSS",
         "Circle posts, backgrounds & overlays",
-        "Customer photo uploads (UGC)",
         "Email support",
       ],
       planProName: "Pro",
@@ -724,7 +722,6 @@ const baseTranslations: Record<BaseLocale, Record<string, any>> = {
         "Highlight-, Coverflow- & Masonry-Layouts",
         "Erweiterte Stile und eigenes CSS",
         "Runde Beiträge, Hintergründe & Overlays",
-        "Kundenfoto-Uploads (UGC)",
         "E-Mail-Support",
       ],
       planProName: "Pro",
@@ -1094,7 +1091,6 @@ const baseTranslations: Record<BaseLocale, Record<string, any>> = {
         "Diseños Destacado, Coverflow y Masonry",
         "Estilos avanzados y CSS personalizado",
         "Publicaciones circulares, fondos y superposiciones",
-        "Fotos subidas por clientes (UGC)",
         "Soporte por correo electrónico",
       ],
       planProName: "Pro",
@@ -1464,7 +1460,6 @@ const baseTranslations: Record<BaseLocale, Record<string, any>> = {
         "Mises en page Mise en avant, Coverflow et Masonry",
         "Styles avancés et CSS personnalisé",
         "Publications rondes, arrière-plans et superpositions",
-        "Photos envoyées par les clients (UGC)",
         "Support par e-mail",
       ],
       planProName: "Pro",
@@ -1833,7 +1828,6 @@ const baseTranslations: Record<BaseLocale, Record<string, any>> = {
         "Layout In evidenza, Coverflow e Masonry",
         "Stili avanzati e CSS personalizzato",
         "Post circolari, sfondi e overlay",
-        "Foto caricate dai clienti (UGC)",
         "Supporto via email",
       ],
       planProName: "Pro",
@@ -1900,7 +1894,7 @@ for (const locale of Object.keys(analyticsTranslations) as BaseLocale[]) {
 
 // The other languages: one complete file per language in ./extra (every
 // namespace in one place). Anything missing falls back to English.
-const allTranslations: Record<Locale, (typeof baseTranslations)[BaseLocale]> = {
+export const translations: Record<Locale, (typeof baseTranslations)[BaseLocale]> = {
   ...baseTranslations,
   "pt-BR": ptBR,
   "pt-PT": ptPT,
@@ -1913,10 +1907,3 @@ const allTranslations: Record<Locale, (typeof baseTranslations)[BaseLocale]> = {
   ko,
   tr,
 };
-
-// Namespaces kept in one file for all 15 languages (Customer photos).
-for (const locale of Object.keys(ugcTranslations) as Locale[]) {
-  allTranslations[locale] = { ...allTranslations[locale], ...ugcTranslations[locale] };
-}
-
-export const translations = allTranslations;

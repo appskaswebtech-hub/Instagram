@@ -305,7 +305,7 @@ const dictionary: Record<string, Record<string, string | string[]>> = {
     planBasicName: "Basic",
     planBasicPeriod: "aylık",
     planBasicDescription: "Ürünlerinizi ve en yeni içeriğinizi göstermek için daha fazla alan.",
-    planBasicFeatures: ["Free'deki her şey, artı:", "En fazla 50 gönderi", "Öne çıkan, Coverflow ve Masonry düzenleri", "Gelişmiş stiller ve özel CSS", "Yuvarlak gönderiler, arka planlar ve katmanlar", "Müşteri fotoğraf yüklemeleri (UGC)", "E-posta desteği"],
+    planBasicFeatures: ["Free'deki her şey, artı:", "En fazla 50 gönderi", "Öne çıkan, Coverflow ve Masonry düzenleri", "Gelişmiş stiller ve özel CSS", "Yuvarlak gönderiler, arka planlar ve katmanlar", "E-posta desteği"],
     planProName: "Pro",
     planProPeriod: "aylık",
     planProDescription: "Tüm medya kitaplığınızı mağazanızda gösterin.",

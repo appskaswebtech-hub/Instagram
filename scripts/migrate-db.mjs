@@ -287,30 +287,6 @@ async function main() {
     );
   }
 
-  // 2h. Customer photos (UGC): shopper uploads waiting for the merchant's
-  //     approval (app/ugc.server.ts, raw SQL). New table only.
-  if (!(await tableExists("UgcSubmission"))) {
-    await run(
-      "create table UgcSubmission",
-      `CREATE TABLE \`UgcSubmission\` (
-        \`id\` VARCHAR(32) NOT NULL,
-        \`shop\` VARCHAR(191) NOT NULL,
-        \`status\` VARCHAR(16) NOT NULL DEFAULT 'pending',
-        \`imageUrl\` VARCHAR(255) NOT NULL,
-        \`caption\` TEXT NULL,
-        \`name\` VARCHAR(80) NULL,
-        \`email\` VARCHAR(191) NULL,
-        \`productId\` VARCHAR(32) NULL,
-        \`mediaId\` VARCHAR(191) NULL,
-        \`createdAt\` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-        \`reviewedAt\` DATETIME(3) NULL,
-        INDEX \`UgcSubmission_shop_status_idx\`(\`shop\`, \`status\`, \`createdAt\`),
-        INDEX \`UgcSubmission_shop_email_idx\`(\`shop\`, \`email\`),
-        PRIMARY KEY (\`id\`)
-      ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`,
-    );
-  }
-
   // 3. Every shop's oldest feed becomes its default if it has none, so theme
   //    blocks that don't name a feed keep showing exactly what they show today.
   if (dryRun && !(await columnExists("Feed", "isDefault"))) {
