@@ -305,7 +305,7 @@ const dictionary: Record<string, Record<string, string | string[]>> = {
     planBasicName: "Basic",
     planBasicPeriod: "월",
     planBasicDescription: "제품과 최신 콘텐츠를 더 많이 보여 주세요.",
-    planBasicFeatures: ["Free의 모든 기능 및:", "최대 50개 게시물", "하이라이트, 커버플로우, 메이슨리 레이아웃", "고급 스타일 및 사용자 지정 CSS", "원형 게시물, 배경, 오버레이", "이메일 지원"],
+    planBasicFeatures: ["Free의 모든 기능 및:", "최대 50개 게시물", "하이라이트, 커버플로우, 메이슨리 레이아웃", "고급 스타일 및 사용자 지정 CSS", "원형 게시물, 배경, 오버레이", "고객 사진 업로드(UGC)", "이메일 지원"],
     planProName: "Pro",
     planProPeriod: "월",
     planProDescription: "미디어 라이브러리 전체를 스토어에 보여 주세요.",

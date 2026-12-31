@@ -305,7 +305,7 @@ const dictionary: Record<string, Record<string, string | string[]>> = {
     planBasicName: "Basic",
     planBasicPeriod: "por mês",
     planBasicDescription: "Mais espaço para mostrar os seus produtos e o seu conteúdo mais recente.",
-    planBasicFeatures: ["Tudo do Free, e ainda:", "Até 50 publicações", "Layouts Destaque, Coverflow e Masonry", "Estilos avançados e CSS personalizado", "Publicações em círculo, fundos e sobreposições", "Suporte por e-mail"],
+    planBasicFeatures: ["Tudo do Free, e ainda:", "Até 50 publicações", "Layouts Destaque, Coverflow e Masonry", "Estilos avançados e CSS personalizado", "Publicações em círculo, fundos e sobreposições", "Fotos enviadas por clientes (UGC)", "Suporte por e-mail"],
     planProName: "Pro",
     planProPeriod: "por mês",
     planProDescription: "Mostre toda a sua biblioteca de multimédia na loja.",

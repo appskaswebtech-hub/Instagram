@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { mkdir, writeFile } from "fs/promises";
+import { mkdir, unlink, writeFile } from "fs/promises";
 import path from "path";
 
 const UPLOADS_DIR = path.join(process.cwd(), "uploads");
@@ -35,4 +35,24 @@ export function resolveMediaUrl(url: string) {
     return `${getAppUrl()}${url}`;
   }
   return url;
+}
+
+// Customer photos (UGC): bytes that were already checked, saved as
+// /uploads/<prefix>-<uuid>.<ext>.
+export async function saveUploadedBuffer(buffer: Buffer, extension: string, prefix: string) {
+  await mkdir(UPLOADS_DIR, { recursive: true });
+  const filename = `${prefix}-${randomUUID()}.${extension}`;
+  await writeFile(path.join(UPLOADS_DIR, filename), buffer);
+  return { url: `/uploads/${filename}`, filename };
+}
+
+/** Deletes a file saved by this app (a "/uploads/<name>" URL); anything else is ignored. */
+export async function deleteUploadedFile(url: string) {
+  const match = /^\/uploads\/([\w-]+\.[a-z0-9]+)$/i.exec(url);
+  if (!match) return;
+  try {
+    await unlink(path.join(UPLOADS_DIR, match[1]));
+  } catch {
+    // Already gone.
+  }
 }

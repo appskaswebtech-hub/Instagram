@@ -305,7 +305,7 @@ const dictionary: Record<string, Record<string, string | string[]>> = {
     planBasicName: "Basic",
     planBasicPeriod: "月額",
     planBasicDescription: "商品や最新コンテンツをもっと表示できます。",
-    planBasicFeatures: ["Freeのすべてに加えて：", "最大50件の投稿", "ハイライト、カバーフロー、メイソンリーのレイアウト", "高度なスタイルとカスタムCSS", "円形の投稿、背景、オーバーレイ", "メールサポート"],
+    planBasicFeatures: ["Freeのすべてに加えて：", "最大50件の投稿", "ハイライト、カバーフロー、メイソンリーのレイアウト", "高度なスタイルとカスタムCSS", "円形の投稿、背景、オーバーレイ", "お客様の写真投稿（UGC）", "メールサポート"],
     planProName: "Pro",
     planProPeriod: "月額",
     planProDescription: "メディアライブラリのすべてをストアに表示できます。",

@@ -305,7 +305,7 @@ const dictionary: Record<string, Record<string, string | string[]>> = {
     planBasicName: "Basic",
     planBasicPeriod: "每月",
     planBasicDescription: "更多空间展示您的产品和最新内容。",
-    planBasicFeatures: ["包含 Free 的全部功能，另加：", "最多 50 条帖子", "突出、封面流和瀑布流布局", "高级样式和自定义 CSS", "圆形帖子、背景和叠加层", "邮件支持"],
+    planBasicFeatures: ["包含 Free 的全部功能，另加：", "最多 50 条帖子", "突出、封面流和瀑布流布局", "高级样式和自定义 CSS", "圆形帖子、背景和叠加层", "顾客照片上传（UGC）", "邮件支持"],
     planProName: "Pro",
     planProPeriod: "每月",
     planProDescription: "在商店中展示您的全部媒体库。",

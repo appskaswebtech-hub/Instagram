@@ -305,7 +305,7 @@ const dictionary: Record<string, Record<string, string | string[]>> = {
     planBasicName: "Basic",
     planBasicPeriod: "per månad",
     planBasicDescription: "Mer utrymme för dina produkter och ditt senaste innehåll.",
-    planBasicFeatures: ["Allt i Free, plus:", "Upp till 50 inlägg", "Layouterna Framhäv, Coverflow och Masonry", "Avancerade stilar och egen CSS", "Runda inlägg, bakgrunder och överlägg", "Support via e-post"],
+    planBasicFeatures: ["Allt i Free, plus:", "Upp till 50 inlägg", "Layouterna Framhäv, Coverflow och Masonry", "Avancerade stilar och egen CSS", "Runda inlägg, bakgrunder och överlägg", "Kundfoton via uppladdning (UGC)", "Support via e-post"],
     planProName: "Pro",
     planProPeriod: "per månad",
     planProDescription: "Visa hela ditt mediebibliotek i butiken.",

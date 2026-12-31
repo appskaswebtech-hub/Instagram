@@ -92,6 +92,13 @@ export function canUseReviews(plan: string | null | undefined): boolean {
   return PLAN_RANK[normalizePlan(plan)] >= PLAN_RANK[REVIEWS_PLAN];
 }
 
+/** Customer photos (UGC: shoppers upload, the merchant approves): lowest plan. */
+export const UGC_PLAN: PlanHandle = "basic";
+
+export function canUseUgc(plan: string | null | undefined): boolean {
+  return PLAN_RANK[normalizePlan(plan)] >= PLAN_RANK[UGC_PLAN];
+}
+
 export function canUseChannel(channel: Channel, plan: string | null | undefined): boolean {
   return PLAN_RANK[normalizePlan(plan)] >= PLAN_RANK[CHANNEL_PLANS[channel]];
 }

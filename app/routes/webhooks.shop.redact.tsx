@@ -5,6 +5,7 @@ import { deletePopupSettings } from "../popup-settings.server";
 import { deleteProductPageSettings } from "../product-page-settings.server";
 import { deleteFeedback } from "../feedback.server";
 import { deleteAnalytics } from "../analytics.server";
+import { deleteShopSubmissions } from "../ugc.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, topic } = await authenticate.webhook(request);
@@ -18,6 +19,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   await deleteProductPageSettings(shop);
   await deleteFeedback(shop);
   await deleteAnalytics(shop);
+  await deleteShopSubmissions(shop);
 
   return new Response();
 };

@@ -1,0 +1,171 @@
+.ig-ugc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px;
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+.ig-ugc[hidden],
+.ig-ugc-dialog [hidden] { display: none !important; }
+.ig-ugc--left { align-items: flex-start; text-align: left; }
+.ig-ugc--center { align-items: center; text-align: center; }
+.ig-ugc--right { align-items: flex-end; text-align: right; }
+.ig-ugc__heading {
+  margin: 0;
+  font-size: 1.5em;
+  line-height: 1.25;
+}
+.ig-ugc__text {
+  margin: 0;
+  max-width: 640px;
+  opacity: 0.8;
+  line-height: 1.5;
+}
+.ig-ugc__note {
+  margin: 0;
+  font-size: 13px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff6e5;
+  color: #6b4a07;
+}
+.ig-ugc__open,
+.ig-ugc__submit {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 22px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--ig-ugc-btn, #121212);
+  color: var(--ig-ugc-btn-text, #fff);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ig-ugc__open:hover,
+.ig-ugc__submit:hover { opacity: 0.88; }
+.ig-ugc__submit:disabled { opacity: 0.55; cursor: default; }
+.ig-ugc__open:focus-visible,
+.ig-ugc__submit:focus-visible,
+.ig-ugc__close:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+.ig-ugc-dialog {
+  width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+  color: #1d1d1f;
+  background: #fff;
+  font-family: inherit;
+  text-align: left;
+}
+.ig-ugc-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+.ig-ugc-dialog__inner {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ig-ugc-dialog__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ig-ugc-dialog__title { margin: 0; font-size: 20px; line-height: 1.3; }
+.ig-ugc-dialog__intro { margin: 0; font-size: 14px; line-height: 1.5; color: #5f5f66; }
+.ig-ugc__close {
+  appearance: none;
+  border: 0;
+  background: none;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+  padding: 0 2px;
+}
+.ig-ugc__form { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.ig-ugc__drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 150px;
+  border: 2px dashed #cfcfd6;
+  border-radius: 12px;
+  background: #f7f7f9;
+  cursor: pointer;
+  overflow: hidden;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #3a3a40;
+}
+.ig-ugc__drop:focus-within { border-color: #121212; }
+.ig-ugc__drop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ig-ugc__preview {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  background: #f0f0f3;
+}
+.ig-ugc__field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.ig-ugc__field input,
+.ig-ugc__field textarea {
+  font: inherit;
+  font-weight: 400;
+  font-size: 15px;
+  border: 1px solid #cfcfd6;
+  border-radius: 8px;
+  padding: 9px 11px;
+  background: #fff;
+  color: inherit;
+  box-sizing: border-box;
+  width: 100%;
+}
+.ig-ugc__field textarea { min-height: 64px; resize: vertical; }
+.ig-ugc__hint { font-weight: 400; color: #6b6b73; font-size: 12px; }
+.ig-ugc__consent {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ig-ugc__consent input { margin-top: 2px; flex: none; width: 18px; height: 18px; }
+.ig-ugc__trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.ig-ugc__error { margin: 0; color: #b42318; font-size: 13px; }
+.ig-ugc__error:empty { display: none; }
+.ig-ugc__submit { justify-content: center; width: 100%; }
+.ig-ugc__done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+  padding: 10px 0 4px;
+}
+.ig-ugc__done p { margin: 0; font-size: 15px; line-height: 1.5; }
+.ig-ugc__check {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #e7f6ec;
+  color: #1a7f37;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
